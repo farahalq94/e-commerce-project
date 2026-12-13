@@ -38,3 +38,52 @@ Three exercises from this week (Dec 7–13, 2026), added with [`supabase/sql/01_
 | 3 | 2026-12-11 (Fri) | Pull-up | Back | 3 | 10 | 0.00 | true |
 
 `id` and `created_at` were filled in by the database.
+
+## Two questions I asked my data
+
+The SQL for both is in [`supabase/sql/02_questions.sql`](supabase/sql/02_questions.sql).
+
+### 1. How much weight did I lift in total this week?
+
+For each exercise, total weight = sets × reps × weight. Then add them up for Dec 7–13.
+
+```sql
+select sum(sets * reps * weight_kg) as total_kg_lifted
+from public.workout_log
+where workout_date between '2026-12-07' and '2026-12-13';
+```
+
+**Answer: 3,360 kg.**
+
+| exercise | sets × reps × weight | total |
+|---|---|---|
+| Bench Press | 3 × 8 × 60 kg | 1,440 kg |
+| Squat | 4 × 6 × 80 kg | 1,920 kg |
+| Pull-up | 3 × 10 × 0 kg (bodyweight) | 0 kg |
+| **This week** | | **3,360 kg** |
+
+Pull-ups add 0 because the table records bodyweight moves as 0 kg (`is_bodyweight = true`). The real effort was 30 pull-ups at my own body weight.
+
+### 2. Which muscle group did I train the most?
+
+Add up the sets for each muscle group and sort from most to least.
+
+```sql
+select muscle_group, sum(sets) as total_sets
+from public.workout_log
+group by muscle_group
+order by total_sets desc;
+```
+
+**Answer: Legs, with 4 sets.** Back and Chest are tied with 3 sets each.
+
+| muscle_group | total_sets |
+|---|---|
+| Legs | 4 |
+| Back | 3 |
+| Chest | 3 |
+
+## How to check it
+
+- **Supabase → Table Editor → `workout_log`:** the 3 rows above. Column types show as `int8`, `timestamptz`, `date`, `text`, `int4`, `numeric` and `bool`.
+- **The answers:** in the Table Editor, Bench Press 3 × 8 × 60 = 1,440 and Squat 4 × 6 × 80 = 1,920 add up to 3,360. Legs is the only row with 4 sets.
