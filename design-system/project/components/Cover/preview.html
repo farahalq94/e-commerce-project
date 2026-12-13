@@ -1,0 +1,59 @@
+<!-- @dsCard height=320 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym Tracker</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 320px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 320px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 320px; }
+  .brand { fill: var(--accent); }
+  .deep { fill: var(--foreground); }
+  .slate { fill: var(--muted); }
+  .cell { fill: var(--surface); }
+  .done { fill: var(--accent); }
+  .card { rx: var(--radius-xl); }
+  .tile { rx: var(--radius-lg); }
+  .words { position: absolute; left: var(--space-6); bottom: var(--space-6); max-width: 440px; }
+  .name { margin: 0; font-size: 104px; line-height: .95; font-weight: 600; letter-spacing: -0.03em; color: var(--foreground); }
+  .tag { margin: var(--space-2) 0 0 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 320" width="480" height="320">
+<!--
+  blocks      accent 160×288 slab bled off the top (the brand green, largest) · foreground 304×208 card bleeding off the right edge · muted 96×32 small slate tile under the slab — ≈32% of 960×320
+  arrangement one tall accent slab with a dark card beside it, bottoms aligned space-6 above the edge, space-4 gutter
+  pattern     tiles cut by radius tokens, from "The set is the unit" and the set table: four logged-set rows (weight 64 · reps 48 · done 24) cut into the dark card, done ticks in accent, the last row not yet done
+  scales      sides in space-2 multiples; gutter space-4; row pitch space-8 + space-2; corners radius-xl (blocks), radius-lg (tiles)
+-->
+<rect class="brand card" x="16" y="-16" width="160" height="288" rx="12"/>
+<rect class="slate tile" x="16" y="280" width="96" height="16" rx="8"/>
+<rect class="deep card" x="192" y="88" width="304" height="208" rx="12"/>
+<rect class="cell tile" x="216" y="112" width="64" height="24" rx="8"/>
+<rect class="cell tile" x="288" y="112" width="48" height="24" rx="8"/>
+<rect class="done tile" x="344" y="112" width="24" height="24" rx="8"/>
+<rect class="cell tile" x="216" y="152" width="64" height="24" rx="8"/>
+<rect class="cell tile" x="288" y="152" width="48" height="24" rx="8"/>
+<rect class="done tile" x="344" y="152" width="24" height="24" rx="8"/>
+<rect class="cell tile" x="216" y="192" width="64" height="24" rx="8"/>
+<rect class="cell tile" x="288" y="192" width="48" height="24" rx="8"/>
+<rect class="done tile" x="344" y="192" width="24" height="24" rx="8"/>
+<rect class="cell tile" x="216" y="232" width="64" height="24" rx="8"/>
+<rect class="cell tile" x="288" y="232" width="48" height="24" rx="8"/>
+<rect class="cell tile" x="344" y="232" width="24" height="24" rx="8"/>
+<rect class="cell tile" x="384" y="112" width="88" height="24" rx="8"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Gym<br>Tracker</h1>
+<p class="tag">Log every set. Book every class.</p>
+</div>
+</div>
+</body>
+</html>

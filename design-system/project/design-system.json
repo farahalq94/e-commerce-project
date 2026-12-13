@@ -1,0 +1,43 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-13T15:15:37Z"
+  },
+  "title": "Gym Tracker Design System",
+  "namespace": "GymTracker",
+  "libraries": [],
+  "sections": {},
+  "groups": [
+    "Icons"
+  ],
+  "assetGroups": {
+    "Icons": {
+      "name": "Icons",
+      "tile": "s",
+      "order": [
+        "cart.svg"
+      ],
+      "files": {
+        "cart.svg": {
+          "name": "cart.svg",
+          "blob": "1d9b75215b3b8388e371c0fe538cadaa",
+          "size": 351,
+          "type": "image/svg+xml"
+        }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "lastChange": {
+    "by": "Claude",
+    "at": "2026-12-13T15:15:37Z",
+    "via": "GitHub \u00b7 farahalq94/e-commerce-project@fffd4f8",
+    "note": "First version, built from the app's styles and components."
+  }
+}
