@@ -26,3 +26,15 @@ Each detail has its own column, so I can filter and add things up: show only leg
 **Who can see it:** row level security is switched on with no rules, so the table can only be read through the Supabase dashboard or SQL, never from the public website. The app's own tables (`workouts`, `user_settings`, `cart_items`, `bookings`) are separate and are not affected.
 
 The exact SQL that created the table is in [`supabase/migrations/20261213160000_create_workout_log.sql`](supabase/migrations/20261213160000_create_workout_log.sql).
+
+## My rows
+
+Three exercises from this week (Dec 7–13, 2026), added with [`supabase/sql/01_insert_rows.sql`](supabase/sql/01_insert_rows.sql):
+
+| id | workout_date | exercise | muscle_group | sets | reps | weight_kg | is_bodyweight |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-07 (Mon) | Bench Press | Chest | 3 | 8 | 60.00 | false |
+| 2 | 2026-12-09 (Wed) | Squat | Legs | 4 | 6 | 80.00 | false |
+| 3 | 2026-12-11 (Fri) | Pull-up | Back | 3 | 10 | 0.00 | true |
+
+`id` and `created_at` were filled in by the database.
