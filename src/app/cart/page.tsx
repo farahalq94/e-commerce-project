@@ -5,14 +5,15 @@ import { useState, type FormEvent } from "react";
 import { btn, field, Skeleton } from "@/components/ui";
 import { formatTime, getClass, isUpcoming, money } from "@/lib/classes";
 import { formatDate } from "@/lib/stats";
-import { checkoutCart, removeFromCart, useAppData, useHydrated } from "@/lib/store";
+import { checkoutCart, removeFromCart, useAppData, useAuth, useHydrated } from "@/lib/store";
 import type { Booking } from "@/lib/types";
 
 export default function CartPage() {
   const hydrated = useHydrated();
   const { cart, bookings } = useAppData();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const { user } = useAuth();
+  const [email, setEmail] = useState(user?.email ?? "");
   const [confirmed, setConfirmed] = useState<Booking[] | null>(null);
 
   if (!hydrated) return <Skeleton />;

@@ -1,0 +1,181 @@
+// Generated from the Supabase "gym-tracker" project schema. Regenerate after changing tables.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      bookings: {
+        Row: {
+          attendee_email: string
+          attendee_name: string
+          booked_at: string
+          class_id: string
+          coach: string
+          date: string
+          id: string
+          price: number
+          session_id: string
+          time: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendee_email: string
+          attendee_name: string
+          booked_at?: string
+          class_id: string
+          coach?: string
+          date: string
+          id?: string
+          price?: number
+          session_id: string
+          time: string
+          user_id?: string
+        }
+        Update: {
+          attendee_email?: string
+          attendee_name?: string
+          booked_at?: string
+          class_id?: string
+          coach?: string
+          date?: string
+          id?: string
+          price?: number
+          session_id?: string
+          time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      cart_items: {
+        Row: {
+          added_at: string
+          class_id: string
+          coach: string
+          date: string
+          session_id: string
+          time: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          class_id: string
+          coach?: string
+          date: string
+          session_id: string
+          time: string
+          user_id?: string
+        }
+        Update: {
+          added_at?: string
+          class_id?: string
+          coach?: string
+          date?: string
+          session_id?: string
+          time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_settings: {
+        Row: {
+          rest_seconds: number
+          unit: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          rest_seconds?: number
+          unit?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          rest_seconds?: number
+          unit?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      workouts: {
+        Row: {
+          created_at: string
+          date: string
+          exercises: NonNullable<Json>
+          id: string
+          name: string
+          notes: string
+          timer_elapsed_ms: number
+          timer_started_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          date?: string
+          exercises?: NonNullable<Json>
+          id?: string
+          name?: string
+          notes?: string
+          timer_elapsed_ms?: number
+          timer_started_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          exercises?: NonNullable<Json>
+          id?: string
+          name?: string
+          notes?: string
+          timer_elapsed_ms?: number
+          timer_started_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  T extends keyof DefaultSchema["Tables"],
+> = DefaultSchema["Tables"][T]["Row"]
+
+export type TablesInsert<
+  T extends keyof DefaultSchema["Tables"],
+> = DefaultSchema["Tables"][T]["Insert"]

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AuthGate } from "@/components/AuthGate";
 import { Header } from "@/components/Header";
 import { RestBar } from "@/components/Timers";
 import "./globals.css";
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <Header />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-8 pb-32">
-          {children}
+          <AuthGate>{children}</AuthGate>
         </main>
         <RestBar />
       </body>

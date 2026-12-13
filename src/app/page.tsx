@@ -19,13 +19,16 @@ import {
   createWorkout,
   exportJSON,
   importJSON,
+  signOut,
   useAppData,
+  useAuth,
   useHydrated,
 } from "@/lib/store";
 
 export default function Home() {
   const router = useRouter();
   const { workouts, unit } = useAppData();
+  const { user } = useAuth();
   const hydrated = useHydrated();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -61,7 +64,7 @@ export default function Home() {
     if (!file) return;
     if (
       workouts.length &&
-      !confirm("Replace all workouts in this browser with the imported file?")
+      !confirm("Replace all workouts in your account with the imported file?")
     )
       return;
     try {
@@ -150,8 +153,9 @@ export default function Home() {
       </section>
 
       <section className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm">
-        <p className="text-muted">
-          Data is saved in this browser only. Export a backup to keep it safe.
+        <p className="min-w-0 text-muted">
+          Signed in as <span className="text-foreground">{user?.email}</span>. Your data syncs
+          to your account.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <UnitToggle />
@@ -164,6 +168,9 @@ export default function Home() {
             className={btn.secondary}
           >
             Import
+          </button>
+          <button type="button" onClick={() => void signOut()} className={btn.ghost}>
+            Sign out
           </button>
           <input
             ref={fileRef}

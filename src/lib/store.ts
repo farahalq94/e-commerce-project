@@ -1,13 +1,17 @@
 "use client";
 
+import type { User } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 import { getClass, isUpcoming } from "./classes";
 import { primeAudio } from "./sound";
 import { todayISO } from "./stats";
+import { createClient } from "./supabase/client";
+import type { Json, TablesInsert } from "./supabase/database.types";
 import type {
   AppData,
   Booking,
   ClassSession,
+  RestState,
   Unit,
   Workout,
   WorkoutExercise,
@@ -15,10 +19,26 @@ import type {
 } from "./types";
 
 /**
- * All app data lives in localStorage under one key. Components read it with
- * useAppData(), which re-renders on every write (and on changes from other tabs).
+ * App state lives in memory and is saved to Supabase for the signed-in user.
+ * Every action updates memory first (so the UI is instant), then writes to the
+ * database in the background. Workout edits are debounced and saved in order.
+ * The rest timer is per-device and stays in localStorage.
  */
-const KEY = "gym-tracker:v1";
+
+export type AuthStatus = "loading" | "signed-out" | "ready";
+
+interface State {
+  status: AuthStatus;
+  user: { id: string; email: string } | null;
+  data: AppData;
+  /** Last failed save or load, shown in a banner */
+  error: string | null;
+}
+
+const REST_KEY = "gym-tracker:rest";
+/** Data saved before accounts existed; uploaded once on first sign-in. */
+const LEGACY_KEY = "gym-tracker:v1";
+
 const EMPTY: AppData = {
   workouts: [],
   unit: "kg",
@@ -27,46 +47,59 @@ const EMPTY: AppData = {
   cart: [],
   bookings: [],
 };
+const SERVER_STATE: State = { status: "loading", user: null, data: EMPTY, error: null };
 
+let state: State = SERVER_STATE;
 const listeners = new Set<() => void>();
-let cacheRaw: string | null | undefined;
-let cache: AppData = EMPTY;
+
+function set(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
+function setData(update: (d: AppData) => AppData) {
+  set({ data: update(state.data) });
+}
+
+let client: ReturnType<typeof createClient> | null = null;
+const db = () => (client ??= createClient());
 
 export function uid() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
   }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
 }
 
-/* ---------- parsing (tolerates old or hand-edited data) ---------- */
+/* ---------- parsing (tolerates old, imported or hand-edited data) ---------- */
 
 type Obj = Record<string, unknown>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const num = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
 const arr = (v: unknown): Obj[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : [];
+const id = (v: unknown) => (UUID.test(str(v)) ? str(v) : uid());
+const ms = (iso: string | null) => (iso ? Date.parse(iso) || null : null);
 
 function normalizeSet(s: Obj): WorkoutSet {
-  return {
-    id: str(s.id) || uid(),
-    weight: num(s.weight),
-    reps: num(s.reps),
-    done: s.done === true,
-  };
+  return { id: id(s.id), weight: num(s.weight), reps: num(s.reps), done: s.done === true };
 }
 
 function normalizeExercise(e: Obj): WorkoutExercise {
-  return { id: str(e.id) || uid(), name: str(e.name), sets: arr(e.sets).map(normalizeSet) };
+  return { id: id(e.id), name: str(e.name), sets: arr(e.sets).map(normalizeSet) };
 }
 
 function normalizeWorkout(w: Obj): Workout {
   const date = str(w.date);
   const timer = obj(w.timer);
   return {
-    id: str(w.id) || uid(),
+    id: id(w.id),
     name: str(w.name, "Workout"),
     date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayISO(),
     notes: str(w.notes),
@@ -97,7 +130,7 @@ function normalizeBooking(b: Obj): Booking | null {
   if (!session) return null;
   const attendee = obj(b.attendee);
   return {
-    id: str(b.id) || uid(),
+    id: id(b.id),
     session,
     price: num(b.price) ?? 0,
     attendee: { name: str(attendee.name), email: str(attendee.email) },
@@ -105,70 +138,295 @@ function normalizeBooking(b: Obj): Booking | null {
   };
 }
 
-function parse(raw: string | null): AppData {
-  if (!raw) return EMPTY;
+/** Parses an export file or the pre-account localStorage data. */
+function parseExport(raw: string): AppData {
+  const d = obj(JSON.parse(raw));
+  return {
+    workouts: arr(d.workouts).map(normalizeWorkout),
+    unit: d.unit === "lb" ? "lb" : "kg",
+    restSeconds: num(d.restSeconds) || EMPTY.restSeconds,
+    rest: EMPTY.rest,
+    cart: arr(d.cart).map(normalizeSession).filter((s) => s !== null),
+    bookings: arr(d.bookings).map(normalizeBooking).filter((b) => b !== null),
+  };
+}
+
+/* ---------- rows <-> app types ---------- */
+
+function workoutRow(w: Workout, userId: string): TablesInsert<"workouts"> {
+  return {
+    id: w.id,
+    user_id: userId,
+    name: w.name,
+    date: w.date,
+    notes: w.notes,
+    timer_elapsed_ms: Math.round(w.timer.elapsedMs),
+    timer_started_at: w.timer.startedAt ? new Date(w.timer.startedAt).toISOString() : null,
+    exercises: w.exercises as unknown as NonNullable<Json>,
+    created_at: new Date(w.createdAt || Date.now()).toISOString(),
+  };
+}
+
+function cartRow(s: ClassSession, userId: string): TablesInsert<"cart_items"> {
+  return {
+    user_id: userId,
+    session_id: s.id,
+    class_id: s.classId,
+    date: s.date,
+    time: s.time,
+    coach: s.coach,
+  };
+}
+
+function bookingRow(b: Booking, userId: string): TablesInsert<"bookings"> {
+  return {
+    id: b.id,
+    user_id: userId,
+    session_id: b.session.id,
+    class_id: b.session.classId,
+    date: b.session.date,
+    time: b.session.time,
+    coach: b.session.coach,
+    price: b.price,
+    attendee_name: b.attendee.name,
+    attendee_email: b.attendee.email,
+    booked_at: new Date(b.bookedAt || Date.now()).toISOString(),
+  };
+}
+
+/* ---------- loading ---------- */
+
+let started = false;
+
+function start() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+
   try {
-    const d = obj(JSON.parse(raw));
-    const rest = obj(d.rest);
-    return {
-      workouts: arr(d.workouts).map(normalizeWorkout),
-      unit: d.unit === "lb" ? "lb" : "kg",
-      restSeconds: num(d.restSeconds) || EMPTY.restSeconds,
-      rest: { endsAt: num(rest.endsAt), total: num(rest.total) ?? 0 },
-      cart: arr(d.cart).map(normalizeSession).filter((s) => s !== null),
-      bookings: arr(d.bookings).map(normalizeBooking).filter((b) => b !== null),
-    };
+    const rest = obj(JSON.parse(localStorage.getItem(REST_KEY) ?? "{}"));
+    setData((d) => ({ ...d, rest: { endsAt: num(rest.endsAt), total: num(rest.total) ?? 0 } }));
   } catch {
-    return EMPTY;
+    // ignore a corrupt rest entry
+  }
+
+  db().auth.onAuthStateChange((_event, session) => {
+    const user = session?.user ?? null;
+    if (!user) {
+      set({ status: "signed-out", user: null, data: { ...EMPTY, rest: state.data.rest }, error: null });
+      return;
+    }
+    if (state.user?.id === user.id && state.status !== "signed-out") return; // token refresh
+    // Supabase advises not awaiting its own calls inside this callback.
+    setTimeout(() => void load(user), 0);
+  });
+
+  window.addEventListener("pagehide", () => void flushAll());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void flushAll();
+  });
+}
+
+async function load(user: User) {
+  set({ status: "loading", user: { id: user.id, email: user.email ?? "" }, error: null });
+  try {
+    await uploadLegacyData(user.id);
+    const [workouts, settings, cart, bookings] = await Promise.all([
+      db().from("workouts").select("*"),
+      db().from("user_settings").select("*").maybeSingle(),
+      db().from("cart_items").select("*").order("added_at"),
+      db().from("bookings").select("*"),
+    ]);
+    const failed = [workouts, settings, cart, bookings].find((r) => r.error)?.error;
+    if (failed) throw failed;
+    if (state.user?.id !== user.id) return; // signed out meanwhile
+
+    set({
+      status: "ready",
+      data: {
+        workouts: (workouts.data ?? []).map((r) =>
+          normalizeWorkout({
+            id: r.id,
+            name: r.name,
+            date: r.date,
+            notes: r.notes,
+            createdAt: ms(r.created_at),
+            timer: { elapsedMs: r.timer_elapsed_ms, startedAt: ms(r.timer_started_at) },
+            exercises: r.exercises,
+          }),
+        ),
+        unit: settings.data?.unit === "lb" ? "lb" : "kg",
+        restSeconds: settings.data?.rest_seconds ?? EMPTY.restSeconds,
+        rest: state.data.rest,
+        cart: (cart.data ?? [])
+          .map((r) =>
+            normalizeSession({ id: r.session_id, classId: r.class_id, date: r.date, time: r.time, coach: r.coach }),
+          )
+          .filter((s) => s !== null),
+        bookings: (bookings.data ?? [])
+          .map((r) =>
+            normalizeBooking({
+              id: r.id,
+              session: { id: r.session_id, classId: r.class_id, date: r.date, time: r.time, coach: r.coach },
+              price: Number(r.price),
+              attendee: { name: r.attendee_name, email: r.attendee_email },
+              bookedAt: ms(r.booked_at),
+            }),
+          )
+          .filter((b) => b !== null),
+      },
+    });
+  } catch (e) {
+    set({ status: "ready", error: `Couldn't load your data. ${message(e)}` });
   }
 }
 
-/* ---------- store plumbing ---------- */
-
-function getSnapshot(): AppData {
-  const raw = localStorage.getItem(KEY);
-  if (raw !== cacheRaw) {
-    cacheRaw = raw;
-    cache = parse(raw);
+/** Moves workouts saved in this browser before sign-in existed into the account, once. */
+async function uploadLegacyData(userId: string) {
+  const raw = localStorage.getItem(LEGACY_KEY);
+  if (!raw) return;
+  let data: AppData;
+  try {
+    data = parseExport(raw);
+  } catch {
+    localStorage.removeItem(LEGACY_KEY);
+    return;
   }
-  return cache;
+  const results = await Promise.all([
+    data.workouts.length &&
+      db()
+        .from("workouts")
+        .upsert(data.workouts.map((w) => workoutRow(w, userId)), { ignoreDuplicates: true }),
+    data.bookings.length &&
+      db()
+        .from("bookings")
+        .upsert(data.bookings.map((b) => bookingRow(b, userId)), {
+          onConflict: "user_id,session_id",
+          ignoreDuplicates: true,
+        }),
+    data.cart.length &&
+      db()
+        .from("cart_items")
+        .upsert(data.cart.map((s) => cartRow(s, userId)), { ignoreDuplicates: true }),
+    db()
+      .from("user_settings")
+      .upsert(
+        { user_id: userId, unit: data.unit, rest_seconds: data.restSeconds },
+        { ignoreDuplicates: true },
+      ),
+  ]);
+  const failed = results.find((r) => r && r.error);
+  if (failed && failed.error) throw failed.error;
+  localStorage.removeItem(LEGACY_KEY);
 }
 
-const getServerSnapshot = () => EMPTY;
+/* ---------- saving ---------- */
+
+function message(e: unknown) {
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return String(e);
+}
+
+/** Runs a database write in the background and reports a failure in the banner. */
+function save(label: string, op: () => PromiseLike<{ error: { message: string } | null }>) {
+  return Promise.resolve()
+    .then(op)
+    .then(
+      ({ error }) => {
+        if (error) throw error;
+      },
+    )
+    .catch((e) => {
+      console.error(`Gym Tracker: couldn't ${label}`, e);
+      set({ error: `Couldn't ${label}. ${message(e)}` });
+    });
+}
+
+const userId = () => state.user?.id;
+
+/** One write chain per workout, so saves for the same workout land in order. */
+const chains = new Map<string, Promise<void>>();
+const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
+
+function queue(workoutId: string, label: string, op: () => PromiseLike<{ error: { message: string } | null }>) {
+  const next = (chains.get(workoutId) ?? Promise.resolve()).then(() => save(label, op));
+  chains.set(workoutId, next);
+  return next;
+}
+
+function saveWorkoutNow(workoutId: string) {
+  clearTimeout(pendingSaves.get(workoutId));
+  pendingSaves.delete(workoutId);
+  return queue(workoutId, "save your workout", () => {
+    const w = state.data.workouts.find((x) => x.id === workoutId);
+    const user = userId();
+    if (!w || !user) return Promise.resolve({ error: null });
+    return db().from("workouts").upsert(workoutRow(w, user));
+  });
+}
+
+function saveWorkoutSoon(workoutId: string) {
+  clearTimeout(pendingSaves.get(workoutId));
+  pendingSaves.set(
+    workoutId,
+    setTimeout(() => void saveWorkoutNow(workoutId), 600),
+  );
+}
+
+/** Sends any edits still waiting on the debounce. */
+export function flushAll() {
+  [...pendingSaves.keys()].forEach((wid) => void saveWorkoutNow(wid));
+  return Promise.all(chains.values()).then(() => undefined);
+}
+
+/* ---------- hooks ---------- */
 
 function subscribe(cb: () => void) {
+  start();
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY || e.key === null) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function setData(update: (d: AppData) => AppData) {
-  const next = update(getSnapshot());
-  const raw = JSON.stringify(next);
-  localStorage.setItem(KEY, raw);
-  cacheRaw = raw;
-  cache = next;
-  listeners.forEach((l) => l());
+  return () => listeners.delete(cb);
 }
 
 export function useAppData() {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, () => state.data, () => SERVER_STATE.data);
 }
 
-const noopSubscribe = () => () => {};
-/** False during server render and hydration, true once localStorage is readable. */
+export function useAuth() {
+  return useSyncExternalStore(subscribe, () => state, () => SERVER_STATE);
+}
+
+/** True once the signed-in user's data has loaded. */
 export function useHydrated() {
   return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
+    subscribe,
+    () => state.status === "ready",
     () => false,
   );
+}
+
+export function dismissError() {
+  set({ error: null });
+}
+
+/* ---------- auth ---------- */
+
+export async function signIn(email: string, password: string) {
+  const { error } = await db().auth.signInWithPassword({ email, password });
+  return error?.message ?? null;
+}
+
+export async function signUp(email: string, password: string) {
+  const { data, error } = await db().auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) return { error: error.message, needsConfirmation: false };
+  return { error: null, needsConfirmation: !data.session };
+}
+
+export async function signOut() {
+  await flushAll();
+  await db().auth.signOut();
 }
 
 /* ---------- workouts ---------- */
@@ -192,6 +450,7 @@ export function createWorkout(): Workout {
     exercises: [],
   };
   setData((d) => ({ ...d, workouts: [...d.workouts, workout] }));
+  void saveWorkoutNow(workout.id);
   return workout;
 }
 
@@ -200,10 +459,14 @@ export function updateWorkout(id: string, fn: (w: Workout) => Workout) {
     ...d,
     workouts: d.workouts.map((w) => (w.id === id ? fn(w) : w)),
   }));
+  saveWorkoutSoon(id);
 }
 
 export function deleteWorkout(id: string) {
+  clearTimeout(pendingSaves.get(id));
+  pendingSaves.delete(id);
   setData((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) }));
+  void queue(id, "delete the workout", () => db().from("workouts").delete().eq("id", id));
 }
 
 export function startWorkoutTimer(id: string) {
@@ -230,51 +493,80 @@ export function resetWorkoutTimer(id: string) {
   updateWorkout(id, (w) => ({ ...w, timer: { elapsedMs: 0, startedAt: null } }));
 }
 
+/* ---------- settings ---------- */
+
+function saveSettings() {
+  const user = userId();
+  if (!user) return;
+  const { unit, restSeconds } = state.data;
+  void save("save your settings", () =>
+    db().from("user_settings").upsert({ user_id: user, unit, rest_seconds: restSeconds }),
+  );
+}
+
 export function setUnit(unit: Unit) {
   setData((d) => ({ ...d, unit }));
-}
-
-/* ---------- rest timer ---------- */
-
-export function startRest(seconds?: number) {
-  primeAudio();
-  setData((d) => {
-    const total = seconds ?? d.restSeconds;
-    return { ...d, rest: { endsAt: Date.now() + total * 1000, total } };
-  });
-}
-
-export function adjustRest(deltaSeconds: number) {
-  setData((d) => {
-    if (!d.rest.endsAt) return d;
-    const endsAt = Math.max(Date.now(), d.rest.endsAt + deltaSeconds * 1000);
-    return { ...d, rest: { endsAt, total: Math.max(1, d.rest.total + deltaSeconds) } };
-  });
-}
-
-export function stopRest() {
-  setData((d) => ({ ...d, rest: { endsAt: null, total: 0 } }));
+  saveSettings();
 }
 
 export function setRestSeconds(restSeconds: number) {
   setData((d) => ({ ...d, restSeconds }));
+  saveSettings();
+}
+
+/* ---------- rest timer (this device only) ---------- */
+
+function setRest(rest: RestState) {
+  setData((d) => ({ ...d, rest }));
+  try {
+    localStorage.setItem(REST_KEY, JSON.stringify(rest));
+  } catch {
+    // storage full or blocked: the timer still runs for this page
+  }
+}
+
+export function startRest(seconds?: number) {
+  primeAudio();
+  const total = seconds ?? state.data.restSeconds;
+  setRest({ endsAt: Date.now() + total * 1000, total });
+}
+
+export function adjustRest(deltaSeconds: number) {
+  const { rest } = state.data;
+  if (!rest.endsAt) return;
+  setRest({
+    endsAt: Math.max(Date.now(), rest.endsAt + deltaSeconds * 1000),
+    total: Math.max(1, rest.total + deltaSeconds),
+  });
+}
+
+export function stopRest() {
+  setRest({ endsAt: null, total: 0 });
 }
 
 /* ---------- classes: cart & bookings ---------- */
 
 export function addToCart(session: ClassSession) {
-  setData((d) =>
-    d.cart.some((s) => s.id === session.id) ? d : { ...d, cart: [...d.cart, session] },
+  const user = userId();
+  if (!user || state.data.cart.some((s) => s.id === session.id)) return;
+  setData((d) => ({ ...d, cart: [...d.cart, session] }));
+  void save("add the class to your cart", () =>
+    db().from("cart_items").upsert(cartRow(session, user), { ignoreDuplicates: true }),
   );
 }
 
 export function removeFromCart(sessionId: string) {
   setData((d) => ({ ...d, cart: d.cart.filter((s) => s.id !== sessionId) }));
+  void save("remove the class from your cart", () =>
+    db().from("cart_items").delete().eq("session_id", sessionId),
+  );
 }
 
 /** Books every upcoming class in the cart and empties it. Returns the new bookings. */
 export function checkoutCart(attendee: { name: string; email: string }): Booking[] {
-  const { cart, bookings } = getSnapshot();
+  const user = userId();
+  if (!user) return [];
+  const { cart, bookings } = state.data;
   const booked = new Set(bookings.map((b) => b.session.id));
   const created: Booking[] = cart
     .filter((s) => isUpcoming(s) && !booked.has(s.id))
@@ -286,24 +578,51 @@ export function checkoutCart(attendee: { name: string; email: string }): Booking
       bookedAt: Date.now(),
     }));
   setData((d) => ({ ...d, cart: [], bookings: [...d.bookings, ...created] }));
+  void save("book your classes", async () => {
+    if (created.length) {
+      const { error } = await db()
+        .from("bookings")
+        .upsert(created.map((b) => bookingRow(b, user)), {
+          onConflict: "user_id,session_id",
+          ignoreDuplicates: true,
+        });
+      if (error) return { error };
+    }
+    return db().from("cart_items").delete().eq("user_id", user);
+  });
   return created;
 }
 
 export function cancelBooking(id: string) {
   setData((d) => ({ ...d, bookings: d.bookings.filter((b) => b.id !== id) }));
+  void save("cancel the booking", () => db().from("bookings").delete().eq("id", id));
 }
 
 /* ---------- backup ---------- */
 
 export function exportJSON() {
-  return JSON.stringify(getSnapshot(), null, 2);
+  const { workouts, unit, restSeconds, cart, bookings } = state.data;
+  return JSON.stringify({ workouts, unit, restSeconds, cart, bookings }, null, 2);
 }
 
-/** Replaces all data with the file's contents. Returns the workout count. */
+/** Replaces all workouts in the account with the file's. Returns the workout count. */
 export function importJSON(text: string) {
   const d = JSON.parse(text);
   if (!d || !Array.isArray(d.workouts)) throw new Error("Invalid file");
-  const data = parse(text);
-  setData(() => data);
+  const user = userId();
+  if (!user) throw new Error("Not signed in");
+  const data = parseExport(text);
+  [...pendingSaves.values()].forEach(clearTimeout);
+  pendingSaves.clear();
+  setData((cur) => ({ ...cur, workouts: data.workouts, unit: data.unit, restSeconds: data.restSeconds }));
+  void save("import your workouts", async () => {
+    const del = await db().from("workouts").delete().eq("user_id", user);
+    if (del.error) return del;
+    if (!data.workouts.length) return { error: null };
+    return db()
+      .from("workouts")
+      .upsert(data.workouts.map((w) => workoutRow(w, user)));
+  });
+  saveSettings();
   return data.workouts.length;
 }

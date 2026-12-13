@@ -51,7 +51,7 @@ export function WorkoutEditor() {
       <div className="py-16 text-center">
         <p className="font-medium">Workout not found</p>
         <p className="mt-1 text-sm text-muted">
-          It may have been deleted, or it was saved in a different browser.
+          It may have been deleted, or it belongs to another account.
         </p>
         <Link href="/" className={`${btn.secondary} mt-5`}>
           Back to workouts
