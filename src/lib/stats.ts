@@ -1,4 +1,16 @@
-import type { Unit, Workout, WorkoutSet } from "./types";
+import type { Unit, Workout, WorkoutSet, WorkoutTimer } from "./types";
+
+export const timerElapsed = (t: WorkoutTimer, now: number) =>
+  t.elapsedMs + (t.startedAt ? Math.max(0, now - t.startedAt) : 0);
+
+/** 75_000 → "1:15", 3_725_000 → "1:02:05" */
+export function fmtDuration(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
 
 export const DEFAULT_EXERCISES = [
   "Bench Press",
@@ -151,7 +163,7 @@ export function summarizeExercises(workouts: Workout[]): ExerciseSummary[] {
 
 /* ---------- dates & formatting ---------- */
 
-function toISO(d: Date) {
+export function toISO(d: Date) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;

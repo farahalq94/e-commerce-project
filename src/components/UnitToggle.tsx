@@ -9,7 +9,7 @@ export function UnitToggle() {
   const { unit } = useAppData();
   return (
     <div
-      className="ml-auto flex rounded-lg border border-line p-0.5 text-xs"
+      className="flex rounded-lg border border-line p-0.5 text-xs"
       role="group"
       aria-label="Weight unit"
     >

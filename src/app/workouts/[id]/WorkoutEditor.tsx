@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { RestControls, WorkoutTimer } from "@/components/Timers";
 import { btn, field, NumberInput, Skeleton } from "@/components/ui";
 import {
   DEFAULT_EXERCISES,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/stats";
 import {
   deleteWorkout,
+  pauseWorkoutTimer,
+  startRest,
   uid,
   updateWorkout,
   useAppData,
@@ -77,7 +80,7 @@ export function WorkoutEditor() {
       ...w,
       exercises: [
         ...w.exercises,
-        { id: uid(), name, sets: [{ id: uid(), weight: null, reps: null }] },
+        { id: uid(), name, sets: [{ id: uid(), weight: null, reps: null, done: false }] },
       ],
     }));
     setNewExercise("");
@@ -113,6 +116,10 @@ export function WorkoutEditor() {
             aria-label="Workout date"
             className={field}
           />
+          <WorkoutTimer workout={workout} />
+          <RestControls />
+        </div>
+        <div>
           <span className="text-sm text-muted">
             {workout.exercises.length} exercises · {workoutSetCount(workout)} sets ·{" "}
             {fmtNum(Math.round(workoutVolume(workout)))} {unit}
@@ -128,6 +135,7 @@ export function WorkoutEditor() {
             unit={unit}
             previous={previousSets(workouts, workout, ex.name)}
             onChange={(fn) => updateExercise(ex.id, fn)}
+            onSetDone={() => startRest()}
             onRemove={() => {
               if (
                 ex.sets.some(isLogged) &&
@@ -185,9 +193,16 @@ export function WorkoutEditor() {
         </button>
         <div className="flex items-center gap-3">
           <span className="hidden text-xs text-muted sm:inline">Saved automatically</span>
-          <Link href="/" className={btn.primary}>
+          <button
+            type="button"
+            onClick={() => {
+              pauseWorkoutTimer(workout.id);
+              router.push("/");
+            }}
+            className={btn.primary}
+          >
             Finish
-          </Link>
+          </button>
         </div>
       </section>
     </div>
@@ -199,12 +214,14 @@ function ExerciseCard({
   unit,
   previous,
   onChange,
+  onSetDone,
   onRemove,
 }: {
   exercise: WorkoutExercise;
   unit: Unit;
   previous: WorkoutSet[] | null;
   onChange: (fn: (e: WorkoutExercise) => WorkoutExercise) => void;
+  onSetDone: () => void;
   onRemove: () => void;
 }) {
   const setField = (setId: string, key: "weight" | "reps", v: number | null) =>
@@ -220,15 +237,40 @@ function ExerciseCard({
         ...e,
         sets: [
           ...e.sets,
-          { id: uid(), weight: last?.weight ?? null, reps: last?.reps ?? null },
+          {
+            id: uid(),
+            weight: last?.weight ?? null,
+            reps: last?.reps ?? null,
+            done: false,
+          },
         ],
       };
     });
 
+  /** Ticks a set off (filling blanks from last time) and starts the rest timer. */
+  const toggleDone = (set: WorkoutSet, prev: WorkoutSet | undefined) => {
+    const done = !set.done;
+    onChange((e) => ({
+      ...e,
+      sets: e.sets.map((s) =>
+        s.id === set.id
+          ? {
+              ...s,
+              done,
+              weight: done ? (s.weight ?? prev?.weight ?? null) : s.weight,
+              reps: done ? (s.reps ?? prev?.reps ?? null) : s.reps,
+            }
+          : s,
+      ),
+    }));
+    if (done) onSetDone();
+  };
+
   const removeSet = (setId: string) =>
     onChange((e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }));
 
-  const cols = "grid grid-cols-[1.75rem_minmax(0,1fr)_4.5rem_4rem_2rem] items-center gap-2";
+  const cols =
+    "grid grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_3.5rem_2.25rem_1.75rem] items-center gap-1.5 sm:gap-2";
 
   return (
     <article className="rounded-xl border border-line bg-surface p-4">
@@ -254,6 +296,7 @@ function ExerciseCard({
         <span>Previous</span>
         <span className="text-center">{unit}</span>
         <span className="text-center">Reps</span>
+        <span className="text-center">Done</span>
         <span />
       </div>
 
@@ -261,7 +304,10 @@ function ExerciseCard({
         {exercise.sets.map((s, i) => {
           const prev = previous?.[i];
           return (
-            <li key={s.id} className={cols}>
+            <li
+              key={s.id}
+              className={`${cols} -mx-1 rounded-lg px-1 py-0.5 transition ${s.done ? "bg-accent/10" : ""}`}
+            >
               <span className="text-center text-sm font-medium text-muted tabular-nums">
                 {i + 1}
               </span>
@@ -281,6 +327,15 @@ function ExerciseCard({
                 placeholder={prev?.reps != null ? String(prev.reps) : "0"}
                 aria-label={`Set ${i + 1} reps`}
               />
+              <button
+                type="button"
+                onClick={() => toggleDone(s, prev)}
+                aria-pressed={s.done}
+                aria-label={`Mark set ${i + 1} done`}
+                className="grid h-9 place-items-center rounded-lg border border-line text-muted transition hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-fg"
+              >
+                ✓
+              </button>
               <button
                 type="button"
                 onClick={() => removeSet(s.id)}

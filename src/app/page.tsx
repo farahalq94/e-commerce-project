@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, type ChangeEvent } from "react";
+import { Duration } from "@/components/Timers";
 import { btn, Skeleton } from "@/components/ui";
+import { UnitToggle } from "@/components/UnitToggle";
 import {
   daysAgoISO,
   fmtNum,
@@ -133,6 +135,12 @@ export default function Home() {
                     <span>
                       {fmtNum(Math.round(workoutVolume(w)))} {unit}
                     </span>
+                    {(w.timer.elapsedMs > 0 || w.timer.startedAt) && (
+                      <span className="tabular-nums">
+                        ⏱ <Duration timer={w.timer} />
+                        {w.timer.startedAt && " · in progress"}
+                      </span>
+                    )}
                   </div>
                 </Link>
               </li>
@@ -145,7 +153,8 @@ export default function Home() {
         <p className="text-muted">
           Data is saved in this browser only. Export a backup to keep it safe.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <UnitToggle />
           <button type="button" onClick={doExport} className={btn.secondary}>
             Export
           </button>
