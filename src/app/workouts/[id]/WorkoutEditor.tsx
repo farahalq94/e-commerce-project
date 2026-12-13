@@ -1,0 +1,302 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useMemo, useState, type FormEvent } from "react";
+import { btn, field, NumberInput, Skeleton } from "@/components/ui";
+import {
+  DEFAULT_EXERCISES,
+  exerciseKey,
+  fmtNum,
+  fmtSet,
+  isLogged,
+  previousSets,
+  workoutSetCount,
+  workoutVolume,
+} from "@/lib/stats";
+import {
+  deleteWorkout,
+  uid,
+  updateWorkout,
+  useAppData,
+  useHydrated,
+} from "@/lib/store";
+import type { Unit, Workout, WorkoutExercise, WorkoutSet } from "@/lib/types";
+
+export function WorkoutEditor() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { workouts, unit } = useAppData();
+  const hydrated = useHydrated();
+  const [newExercise, setNewExercise] = useState("");
+
+  const workout = workouts.find((w) => w.id === id);
+
+  const suggestions = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const w of workouts)
+      for (const e of w.exercises)
+        if (e.name.trim()) names.set(exerciseKey(e.name), e.name.trim());
+    for (const n of DEFAULT_EXERCISES)
+      if (!names.has(exerciseKey(n))) names.set(exerciseKey(n), n);
+    return [...names.values()].sort((a, b) => a.localeCompare(b));
+  }, [workouts]);
+
+  if (!hydrated) return <Skeleton />;
+  if (!workout) {
+    return (
+      <div className="py-16 text-center">
+        <p className="font-medium">Workout not found</p>
+        <p className="mt-1 text-sm text-muted">
+          It may have been deleted, or it was saved in a different browser.
+        </p>
+        <Link href="/" className={`${btn.secondary} mt-5`}>
+          Back to workouts
+        </Link>
+      </div>
+    );
+  }
+
+  const update = (fn: (w: Workout) => Workout) => updateWorkout(workout.id, fn);
+  const updateExercise = (
+    exId: string,
+    fn: (e: WorkoutExercise) => WorkoutExercise,
+  ) =>
+    update((w) => ({
+      ...w,
+      exercises: w.exercises.map((e) => (e.id === exId ? fn(e) : e)),
+    }));
+
+  function addExercise(e: FormEvent) {
+    e.preventDefault();
+    const typed = newExercise.trim();
+    if (!typed) return;
+    const name =
+      suggestions.find((n) => exerciseKey(n) === exerciseKey(typed)) ?? typed;
+    update((w) => ({
+      ...w,
+      exercises: [
+        ...w.exercises,
+        { id: uid(), name, sets: [{ id: uid(), weight: null, reps: null }] },
+      ],
+    }));
+    setNewExercise("");
+  }
+
+  function remove() {
+    if (!confirm("Delete this workout? This can't be undone.")) return;
+    deleteWorkout(workout!.id);
+    router.push("/");
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link href="/" className="text-sm text-muted hover:text-foreground">
+        ← All workouts
+      </Link>
+
+      <section className="space-y-3">
+        <input
+          value={workout.name}
+          onChange={(e) => update((w) => ({ ...w, name: e.target.value }))}
+          placeholder="Workout name"
+          aria-label="Workout name"
+          className="w-full rounded-lg bg-transparent px-1 py-1 text-2xl font-semibold tracking-tight outline-none focus:bg-surface"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="date"
+            value={workout.date}
+            onChange={(e) =>
+              e.target.value && update((w) => ({ ...w, date: e.target.value }))
+            }
+            aria-label="Workout date"
+            className={field}
+          />
+          <span className="text-sm text-muted">
+            {workout.exercises.length} exercises · {workoutSetCount(workout)} sets ·{" "}
+            {fmtNum(Math.round(workoutVolume(workout)))} {unit}
+          </span>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        {workout.exercises.map((ex) => (
+          <ExerciseCard
+            key={ex.id}
+            exercise={ex}
+            unit={unit}
+            previous={previousSets(workouts, workout, ex.name)}
+            onChange={(fn) => updateExercise(ex.id, fn)}
+            onRemove={() => {
+              if (
+                ex.sets.some(isLogged) &&
+                !confirm(`Remove ${ex.name} and its sets from this workout?`)
+              )
+                return;
+              update((w) => ({
+                ...w,
+                exercises: w.exercises.filter((e) => e.id !== ex.id),
+              }));
+            }}
+          />
+        ))}
+
+        <form
+          onSubmit={addExercise}
+          className="flex gap-2 rounded-xl border border-dashed border-line p-3"
+        >
+          <input
+            value={newExercise}
+            onChange={(e) => setNewExercise(e.target.value)}
+            list="exercise-suggestions"
+            placeholder="Add an exercise, e.g. Bench Press"
+            aria-label="Exercise name"
+            className={`${field} min-w-0 flex-1`}
+          />
+          <datalist id="exercise-suggestions">
+            {suggestions.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+          <button type="submit" className={btn.primary} disabled={!newExercise.trim()}>
+            Add
+          </button>
+        </form>
+      </section>
+
+      <section>
+        <label className="text-sm font-medium text-muted" htmlFor="notes">
+          Notes
+        </label>
+        <textarea
+          id="notes"
+          value={workout.notes}
+          onChange={(e) => update((w) => ({ ...w, notes: e.target.value }))}
+          rows={3}
+          placeholder="How did it feel? Anything to remember next time?"
+          className={`${field} mt-2 w-full resize-y`}
+        />
+      </section>
+
+      <section className="flex items-center justify-between border-t border-line pt-6">
+        <button type="button" onClick={remove} className={btn.danger}>
+          Delete workout
+        </button>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-xs text-muted sm:inline">Saved automatically</span>
+          <Link href="/" className={btn.primary}>
+            Finish
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ExerciseCard({
+  exercise,
+  unit,
+  previous,
+  onChange,
+  onRemove,
+}: {
+  exercise: WorkoutExercise;
+  unit: Unit;
+  previous: WorkoutSet[] | null;
+  onChange: (fn: (e: WorkoutExercise) => WorkoutExercise) => void;
+  onRemove: () => void;
+}) {
+  const setField = (setId: string, key: "weight" | "reps", v: number | null) =>
+    onChange((e) => ({
+      ...e,
+      sets: e.sets.map((s) => (s.id === setId ? { ...s, [key]: v } : s)),
+    }));
+
+  const addSet = () =>
+    onChange((e) => {
+      const last = e.sets.at(-1);
+      return {
+        ...e,
+        sets: [
+          ...e.sets,
+          { id: uid(), weight: last?.weight ?? null, reps: last?.reps ?? null },
+        ],
+      };
+    });
+
+  const removeSet = (setId: string) =>
+    onChange((e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }));
+
+  const cols = "grid grid-cols-[1.75rem_minmax(0,1fr)_4.5rem_4rem_2rem] items-center gap-2";
+
+  return (
+    <article className="rounded-xl border border-line bg-surface p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <input
+          value={exercise.name}
+          onChange={(e) => onChange((ex) => ({ ...ex, name: e.target.value }))}
+          aria-label="Exercise name"
+          className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 font-medium text-accent outline-none focus:bg-surface-2"
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          className={btn.ghost}
+          aria-label={`Remove ${exercise.name}`}
+        >
+          Remove
+        </button>
+      </div>
+
+      <div className={`${cols} px-0.5 pb-1 text-xs text-muted`}>
+        <span className="text-center">Set</span>
+        <span>Previous</span>
+        <span className="text-center">{unit}</span>
+        <span className="text-center">Reps</span>
+        <span />
+      </div>
+
+      <ul className="space-y-1.5">
+        {exercise.sets.map((s, i) => {
+          const prev = previous?.[i];
+          return (
+            <li key={s.id} className={cols}>
+              <span className="text-center text-sm font-medium text-muted tabular-nums">
+                {i + 1}
+              </span>
+              <span className="truncate text-sm text-muted">
+                {prev ? fmtSet(prev, unit) : "—"}
+              </span>
+              <NumberInput
+                decimal
+                value={s.weight}
+                onValueChange={(v) => setField(s.id, "weight", v)}
+                placeholder={prev?.weight != null ? fmtNum(prev.weight) : "0"}
+                aria-label={`Set ${i + 1} weight (${unit})`}
+              />
+              <NumberInput
+                value={s.reps}
+                onValueChange={(v) => setField(s.id, "reps", v)}
+                placeholder={prev?.reps != null ? String(prev.reps) : "0"}
+                aria-label={`Set ${i + 1} reps`}
+              />
+              <button
+                type="button"
+                onClick={() => removeSet(s.id)}
+                className={btn.ghost}
+                aria-label={`Delete set ${i + 1}`}
+              >
+                ×
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <button type="button" onClick={addSet} className={`${btn.secondary} mt-3 w-full`}>
+        ＋ Add set
+      </button>
+    </article>
+  );
+}
