@@ -118,3 +118,26 @@ On the website's **Photos** page, the **Workout log** section shows every row. A
 3. The picture shows in the row, and stays after a reload.
 
 SQL: [`supabase/migrations/20261215150000_workout_log_photo_url.sql`](supabase/migrations/20261215150000_workout_log_photo_url.sql).
+
+## Edge Function: `available-classes`
+
+A small public web address that lists the gym classes still open for booking.
+
+**Address:** `https://gydgjfghefwavjdeedmr.supabase.co/functions/v1/available-classes`
+
+No sign-in or key is needed: it only shares the public timetable and how many spots are left.
+
+| Option | Example | What it does |
+|---|---|---|
+| `days` | `?days=3` | How many days ahead, from today: 1 to 14. Default 7. |
+| `class` | `?class=pilates` | Only one class: `crossfit`, `pilates`, `yoga`, `hiit`, `spin` or `boxing`. |
+| `tz` | `?tz=Europe/London` | The time zone the timetable is read in. Default `UTC`. |
+| `include_full` | `?include_full=true` | Also list full sessions. By default only sessions with spots left are listed. |
+
+Each session in the answer has its class, coach, date, weekday, start and end time, length, price, capacity, `spots_left` and `available` (true/false).
+
+**Spots left** = the class's capacity − the website's stand-in for other members − real bookings in the `bookings` table. The function reads only how many bookings each session has, never who made them.
+
+**Where things live:**
+- Code: [`supabase/functions/available-classes/index.ts`](supabase/functions/available-classes/index.ts)
+- Classes, prices and the weekly timetable: [`supabase/functions/_shared/gym-classes.json`](supabase/functions/_shared/gym-classes.json). The website reads the same file, so a change there shows in both. Redeploy the function after editing it.
