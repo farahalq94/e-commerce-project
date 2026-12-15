@@ -234,9 +234,10 @@ Deno.serve(async (req) => {
           type: "json_schema",
           json_schema: { name: "workout_routine", strict: true, schema: ROUTINE_SCHEMA },
         },
+        // Only providers that support everything sent here. Don't add sampling settings such as
+        // temperature: Claude Sonnet 5.5 doesn't accept them, and every provider gets ruled out.
         provider: { require_parameters: true },
         max_tokens: 4000,
-        temperature: 0.7,
       }),
     });
     if (!res.ok) {
