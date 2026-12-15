@@ -87,3 +87,23 @@ order by total_sets desc;
 
 - **Supabase → Table Editor → `workout_log`:** the 3 rows above. Column types show as `int8`, `timestamptz`, `date`, `text`, `int4`, `numeric` and `bool`.
 - **The answers:** in the Table Editor, Bench Press 3 × 8 × 60 = 1,440 and Squat 4 × 6 × 80 = 1,920 add up to 3,360. Legs is the only row with 4 sets.
+
+## Storage bucket: `photos`
+
+Photos uploaded on the website's **Photos** page (`/photos`) are stored here.
+
+| Setting | Value | Why |
+|---|---|---|
+| Public | yes | Every photo has a link anyone can open. |
+| File types | JPG, PNG, WebP, GIF, AVIF, HEIC/HEIF | Images only. SVG is left out because it can carry code. |
+| Size limit | 5 MB per photo | Keeps storage small and uploads quick. |
+| Folder | `uploads/` | Every new photo gets a random name in this folder, so names never clash. |
+
+**Who can do what, for now:**
+
+- **Add a photo:** anyone, signed in or not.
+- **Replace or delete a photo:** nobody, from the website or the API. Only the project owner can, in the Supabase dashboard (Storage → photos).
+
+Supabase enforces these rules itself. The Photos page checks each file first, so it can explain politely when it says no ("Sorry, this photo is 6.0 MB, and the limit is 5 MB…").
+
+SQL: [`supabase/migrations/`](supabase/migrations/) (files named `*_photos_*`).

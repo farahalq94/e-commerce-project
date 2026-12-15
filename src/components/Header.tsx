@@ -7,6 +7,7 @@ const links = [
   { href: "/", label: "Workouts", match: ["/", "/workouts"] },
   { href: "/exercises", label: "Exercises", match: ["/exercises"] },
   { href: "/classes", label: "Classes", match: ["/classes", "/bookings"] },
+  { href: "/photos", label: "Photos", match: ["/photos"] },
 ];
 
 export function Header() {
