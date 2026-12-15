@@ -20,10 +20,11 @@ Each detail has its own column, so I can filter and add things up: show only leg
 | `reps` | whole number (`integer`), must be above 0 | Reps in each set. | Needed to work out total weight lifted (sets × reps × weight). |
 | `weight_kg` | number with decimals (`numeric`), 0 or more | The weight used, in kilograms. 0 for bodyweight moves. | Weights must be numbers so they can be added up and compared. Decimals allow 62.5 kg. |
 | `is_bodyweight` | true/false (`boolean`) | `true` if the exercise uses my body as the weight (pull-ups, push-ups). | So a 0 kg row isn't mistaken for a missing weight. |
+| `photo_url` | text (`text`), **optional** | A link to a photo of this exercise in the `photos` bucket. Empty when there's no photo. | So a row can have a picture. Many rows won't, and that's fine. It only accepts links into my own bucket. |
 
-**Rules the database enforces:** every column must be filled in; sets and reps must be above 0; weight can't be negative.
+**Rules the database enforces:** every column except `photo_url` must be filled in; sets and reps must be above 0; weight can't be negative; `photo_url` must point into the `photos` bucket.
 
-**Who can see it:** row level security is switched on with no rules, so the table can only be read through the Supabase dashboard or SQL, never from the public website. The app's own tables (`workouts`, `user_settings`, `cart_items`, `bookings`) are separate and are not affected.
+**Who can see it:** anyone can read the table from the website (its Photos page shows it). The website can change only one thing: it can fill in an empty `photo_url`, once. After that, the photo can't be changed or removed from the website. Adding, editing or deleting rows is only possible in the Supabase dashboard or with SQL. The app's own tables (`workouts`, `user_settings`, `cart_items`, `bookings`) are separate and are not affected.
 
 The exact SQL that created the table is in [`supabase/migrations/20261213160000_create_workout_log.sql`](supabase/migrations/20261213160000_create_workout_log.sql).
 
@@ -107,3 +108,13 @@ Photos uploaded on the website's **Photos** page (`/photos`) are stored here.
 Supabase enforces these rules itself. The Photos page checks each file first, so it can explain politely when it says no ("Sorry, this photo is 6.0 MB, and the limit is 5 MB…").
 
 SQL: [`supabase/migrations/`](supabase/migrations/) (files named `*_photos_*`).
+
+## Adding a photo to a row
+
+On the website's **Photos** page, the **Workout log** section shows every row. A row without a photo has an **Add a photo** field:
+
+1. The picked file is checked (images only, up to 5 MB) and goes to the `photos` bucket, in `uploads/`.
+2. Its public link is saved in that row's `photo_url`.
+3. The picture shows in the row, and stays after a reload.
+
+SQL: [`supabase/migrations/20261215150000_workout_log_photo_url.sql`](supabase/migrations/20261215150000_workout_log_photo_url.sql).

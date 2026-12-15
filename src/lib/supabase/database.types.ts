@@ -112,6 +112,46 @@ export type Database = {
         }
         Relationships: []
       }
+      workout_log: {
+        Row: {
+          created_at: string
+          exercise: string
+          id: number
+          is_bodyweight: boolean
+          muscle_group: string
+          photo_url: string | null
+          reps: number
+          sets: number
+          weight_kg: number
+          workout_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exercise: string
+          id?: never
+          is_bodyweight?: boolean
+          muscle_group: string
+          photo_url?: string | null
+          reps: number
+          sets: number
+          weight_kg?: number
+          workout_date: string
+        }
+        Update: {
+          created_at?: string
+          exercise?: string
+          id?: never
+          is_bodyweight?: boolean
+          muscle_group?: string
+          photo_url?: string | null
+          reps?: number
+          sets?: number
+          weight_kg?: number
+          workout_date?: string
+        }
+        Relationships: []
+      }
       workouts: {
         Row: {
           created_at: string

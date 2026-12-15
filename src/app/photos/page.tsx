@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PhotoUploader } from "./PhotoUploader";
+import { WorkoutLogPhotos } from "./WorkoutLogPhotos";
 
 export const metadata: Metadata = { title: "Photos · Gym Tracker" };
 
@@ -12,6 +13,10 @@ export default function PhotosPage() {
         add photos you are happy to share.
       </p>
       <PhotoUploader />
+      <WorkoutLogPhotos />
+      <p className="mt-10 text-xs text-muted">
+        Photos can&apos;t be deleted from this website. To remove one, ask the site owner.
+      </p>
     </div>
   );
 }
