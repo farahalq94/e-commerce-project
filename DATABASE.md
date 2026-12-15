@@ -141,3 +141,29 @@ Each session in the answer has its class, coach, date, weekday, start and end ti
 **Where things live:**
 - Code: [`supabase/functions/available-classes/index.ts`](supabase/functions/available-classes/index.ts)
 - Classes, prices and the weekly timetable: [`supabase/functions/_shared/gym-classes.json`](supabase/functions/_shared/gym-classes.json). The website reads the same file, so a change there shows in both. Redeploy the function after editing it.
+
+## Edge Function: `workout-routine` (AI coach)
+
+Writes a weekly workout routine with AI, through OpenRouter. The website's **Coach** page (`/routines`) uses it.
+
+**Address:** `POST https://gydgjfghefwavjdeedmr.supabase.co/functions/v1/workout-routine`. Signed-in users only, because every call spends OpenRouter credit.
+
+| Field | Values |
+|---|---|
+| `goal` | `build_muscle`, `get_stronger`, `lose_fat`, `endurance`, `general_fitness` |
+| `level` | `beginner`, `intermediate`, `advanced` |
+| `days_per_week` | 1 to 7 |
+| `minutes_per_session` | 15 to 120 |
+| `equipment` | `full_gym`, `home_gym`, `dumbbells_only`, `bodyweight_only` |
+| `focus` | optional, up to 100 characters |
+| `notes` | optional, up to 300 characters (injuries, things to avoid) |
+
+It answers with a routine: a title, a summary, one entry per training day (warm-up, exercises with sets, reps, rest and a coaching cue, cool-down) and a few tips. The AI must answer in that exact shape, and the function checks it before passing it on. Exercise names match the app's own list ([`supabase/functions/_shared/exercises.json`](supabase/functions/_shared/exercises.json)), so your history lines up.
+
+**Settings (Supabase → Edge Functions → Secrets):**
+- `OPENROUTER_API_KEY`: the OpenRouter key. It never leaves Supabase.
+- `OPENROUTER_MODEL` (optional): which model to use. Default `anthropic/claude-sonnet-5.5`, about 3 cents a routine.
+
+**Spending limits:** 10 routines per person per hour, and 200 a day for everyone together. Each request is counted in the `ai_routine_requests` table (who, when, which model, whether it worked), which only the function can read.
+
+Code: [`supabase/functions/workout-routine/index.ts`](supabase/functions/workout-routine/index.ts).

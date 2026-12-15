@@ -7,6 +7,7 @@ const links = [
   { href: "/", label: "Workouts", match: ["/", "/workouts"] },
   { href: "/exercises", label: "Exercises", match: ["/exercises"] },
   { href: "/classes", label: "Classes", match: ["/classes", "/bookings"] },
+  { href: "/routines", label: "Coach", match: ["/routines"] },
   { href: "/photos", label: "Photos", match: ["/photos"] },
 ];
 
@@ -20,7 +21,7 @@ export function Header() {
           </span>
           <span className="hidden sm:inline">Gym Tracker</span>
         </Link>
-        <nav className="flex gap-0.5 text-sm sm:gap-1">
+        <nav className="-my-2 flex min-w-0 flex-1 gap-0.5 overflow-x-auto py-2 text-sm whitespace-nowrap [scrollbar-width:none] sm:gap-1">
           {links.map((l) => (
             <Link
               key={l.href}

@@ -1,3 +1,4 @@
+import exerciseNames from "../../supabase/functions/_shared/exercises.json";
 import type { Unit, Workout, WorkoutSet, WorkoutTimer } from "./types";
 
 export const timerElapsed = (t: WorkoutTimer, now: number) =>
@@ -12,35 +13,8 @@ export function fmtDuration(ms: number) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-export const DEFAULT_EXERCISES = [
-  "Bench Press",
-  "Incline Dumbbell Press",
-  "Overhead Press",
-  "Squat",
-  "Front Squat",
-  "Deadlift",
-  "Romanian Deadlift",
-  "Leg Press",
-  "Lunge",
-  "Pull-up",
-  "Chin-up",
-  "Barbell Row",
-  "Lat Pulldown",
-  "Seated Cable Row",
-  "Dip",
-  "Push-up",
-  "Bicep Curl",
-  "Hammer Curl",
-  "Tricep Pushdown",
-  "Skull Crusher",
-  "Lateral Raise",
-  "Face Pull",
-  "Hip Thrust",
-  "Leg Curl",
-  "Leg Extension",
-  "Calf Raise",
-  "Plank",
-];
+/** Shared with the workout-routine Edge Function, so AI routines use the same names. */
+export const DEFAULT_EXERCISES: string[] = exerciseNames;
 
 export const isLogged = (s: WorkoutSet) => s.reps != null && s.reps > 0;
 
