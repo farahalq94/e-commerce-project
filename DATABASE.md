@@ -162,7 +162,7 @@ It answers with a routine: a title, a summary, one entry per training day (warm-
 
 **Settings (Supabase → Edge Functions → Secrets):**
 - `OPENROUTER_API_KEY`: the OpenRouter key. It never leaves Supabase.
-- `OPENROUTER_MODEL` (optional): which model to use. Default `anthropic/claude-sonnet-5.5`, about 3 cents a routine.
+- `OPENROUTER_MODEL` (optional): which model to use. Without it: `anthropic/claude-sonnet-5.5`, about 3 cents a routine, which needs OpenRouter credits. **Currently set to `meta/muse-ember-1.1:free`**, a free model with daily limits, until the account has credits. Delete the secret to go back to Sonnet.
 
 **Spending limits:** 10 routines per person per hour, and 200 a day for everyone together. Each request is counted in the `ai_routine_requests` table (who, when, which model, whether it worked), which only the function can read.
 
