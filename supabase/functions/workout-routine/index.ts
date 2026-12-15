@@ -237,7 +237,10 @@ Deno.serve(async (req) => {
         // Only providers that support everything sent here. Don't add sampling settings such as
         // temperature: Claude Sonnet 5.5 doesn't accept them, and every provider gets ruled out.
         provider: { require_parameters: true },
-        max_tokens: 4000,
+        // Thinking models spend part of max_tokens on reasoning before the answer: keep that
+        // short, hide it, and leave plenty of room for the routine itself.
+        reasoning: { effort: "low", exclude: true },
+        max_tokens: 12000,
       }),
     });
     if (!res.ok) {
@@ -248,8 +251,21 @@ Deno.serve(async (req) => {
       return politeError(502, "Sorry, the AI coach couldn't write a routine just now. Please try again in a moment.");
     }
     const completion = await res.json();
-    const text: string = completion?.choices?.[0]?.message?.content ?? "";
-    routine = cleanRoutine(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")), days as number);
+    const choice = completion?.choices?.[0];
+    const text: string = choice?.message?.content ?? "";
+    const why = {
+      finish_reason: choice?.finish_reason,
+      content_chars: text.length,
+      usage: completion?.usage,
+      provider: completion?.provider,
+    };
+    try {
+      routine = cleanRoutine(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")), days as number);
+    } catch {
+      console.error("AI answer wasn't valid JSON", JSON.stringify(why), text.slice(0, 300));
+      return politeError(502, "Sorry, the AI coach's answer didn't come out right. Please try again.");
+    }
+    if (!routine) console.error("AI answer had the wrong shape", JSON.stringify(why), text.slice(0, 300));
   } catch (err) {
     console.error("OpenRouter call failed", err instanceof Error ? err.message : err);
     return politeError(502, "Sorry, the AI coach took too long or got muddled. Please try again.");
