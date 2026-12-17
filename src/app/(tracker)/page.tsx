@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, type ChangeEvent } from "react";
 import { Duration } from "@/components/Timers";
+import { RoleBadge } from "@/components/RoleBadge";
 import { btn, Skeleton } from "@/components/ui";
 import { UnitToggle } from "@/components/UnitToggle";
 import {
@@ -154,8 +155,8 @@ export default function Home() {
 
       <section className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm">
         <p className="min-w-0 text-muted">
-          Signed in as <span className="text-foreground">{user?.email}</span>. Your data syncs
-          to your account.
+          Signed in as <span className="text-foreground">{user?.email}</span>{" "}
+          <RoleBadge />. Your data syncs to your account.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <UnitToggle />

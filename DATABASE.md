@@ -167,3 +167,36 @@ It answers with a routine: a title, a summary, one entry per training day (warm-
 **Spending limits:** 10 routines per person per hour, and 200 a day for everyone together. Each request is counted in the `ai_routine_requests` table (who, when, which model, whether it worked), which only the function can read.
 
 Code: [`supabase/functions/workout-routine/index.ts`](supabase/functions/workout-routine/index.ts).
+
+## Roles: Member and Admin
+
+Every account has a role, kept in the **`profiles`** table.
+
+| Column | Type | What it means |
+|---|---|---|
+| `user_id` | id (`uuid`) | The account. |
+| `email` | text | A copy of the account's email, so Admins can see who's who. Kept up to date automatically. |
+| `role` | `member` or `admin` | What the account may do. |
+| `created_at` | date and time | When the account was made. |
+| `role_changed_at` | date and time, optional | When the role last changed. |
+
+**How roles are given:**
+- Everyone who signs up starts as a **Member**. A database trigger makes their profile the moment the account is created; the sign-up form can't choose a role.
+- The first account, made on 2026-12-13, became the first **Admin**.
+- Only an Admin can change a role, on the website's **Admin** page or in the Table Editor. The database refuses to remove the last Admin.
+
+**What each role can do:**
+
+| | Member | Admin |
+|---|---|---|
+| Log workouts, book classes, AI coach, photos | ✓ | ✓ |
+| See own profile | ✓ | ✓ |
+| See every account and its role | | ✓ |
+| See every member's class bookings | | ✓ |
+| Change someone's role | | ✓ |
+
+Admins can only *see* other members' bookings. They can't change or cancel them, and they can't see other members' workouts.
+
+These rules are enforced by the database, not just the website. The helper `private.is_admin()` sits in a private schema, so it isn't part of the public API.
+
+SQL: [`supabase/migrations/20261217140000_add_roles_member_admin.sql`](supabase/migrations/20261217140000_add_roles_member_admin.sql).

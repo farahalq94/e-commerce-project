@@ -111,6 +111,12 @@ function SignIn() {
           />
           {signingUp && <span className="mt-1 block text-xs text-muted">At least 6 characters.</span>}
         </label>
+        {signingUp && (
+          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
+            New accounts start as <span className="font-medium text-foreground">Members</span>: log
+            workouts, book classes and use the AI coach. An Admin can give your account Admin access.
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

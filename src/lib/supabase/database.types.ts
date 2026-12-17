@@ -112,6 +112,27 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          role: Database["public"]["Enums"]["app_role"]
+          role_changed_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          role_changed_at?: string | null
+          user_id: string
+        }
+        Update: {
+          role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
       workout_log: {
         Row: {
           created_at: string
@@ -200,7 +221,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      app_role: "member" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never

@@ -26,10 +26,13 @@ import type {
  */
 
 export type AuthStatus = "loading" | "signed-out" | "ready";
+export type Role = "member" | "admin";
 
 interface State {
   status: AuthStatus;
   user: { id: string; email: string } | null;
+  /** From the profiles table; "member" until it loads */
+  role: Role;
   data: AppData;
   /** Last failed save or load, shown in a banner */
   error: string | null;
@@ -47,7 +50,7 @@ const EMPTY: AppData = {
   cart: [],
   bookings: [],
 };
-const SERVER_STATE: State = { status: "loading", user: null, data: EMPTY, error: null };
+const SERVER_STATE: State = { status: "loading", user: null, role: "member", data: EMPTY, error: null };
 
 let state: State = SERVER_STATE;
 const listeners = new Set<() => void>();
@@ -212,7 +215,7 @@ function start() {
   db().auth.onAuthStateChange((_event, session) => {
     const user = session?.user ?? null;
     if (!user) {
-      set({ status: "signed-out", user: null, data: { ...EMPTY, rest: state.data.rest }, error: null });
+      set({ status: "signed-out", user: null, role: "member", data: { ...EMPTY, rest: state.data.rest }, error: null });
       return;
     }
     if (state.user?.id === user.id && state.status !== "signed-out") return; // token refresh
@@ -227,21 +230,25 @@ function start() {
 }
 
 async function load(user: User) {
-  set({ status: "loading", user: { id: user.id, email: user.email ?? "" }, error: null });
+  set({ status: "loading", user: { id: user.id, email: user.email ?? "" }, role: "member", error: null });
   try {
     await uploadLegacyData(user.id);
-    const [workouts, settings, cart, bookings] = await Promise.all([
-      db().from("workouts").select("*"),
-      db().from("user_settings").select("*").maybeSingle(),
-      db().from("cart_items").select("*").order("added_at"),
-      db().from("bookings").select("*"),
+    // Filter by user_id even though security rules already do: admins may read
+    // everyone's bookings, and those belong on the Admin page, not in "My bookings".
+    const [workouts, settings, cart, bookings, profile] = await Promise.all([
+      db().from("workouts").select("*").eq("user_id", user.id),
+      db().from("user_settings").select("*").eq("user_id", user.id).maybeSingle(),
+      db().from("cart_items").select("*").eq("user_id", user.id).order("added_at"),
+      db().from("bookings").select("*").eq("user_id", user.id),
+      db().from("profiles").select("role").eq("user_id", user.id).maybeSingle(),
     ]);
-    const failed = [workouts, settings, cart, bookings].find((r) => r.error)?.error;
+    const failed = [workouts, settings, cart, bookings, profile].find((r) => r.error)?.error;
     if (failed) throw failed;
     if (state.user?.id !== user.id) return; // signed out meanwhile
 
     set({
       status: "ready",
+      role: profile.data?.role === "admin" ? "admin" : "member",
       data: {
         workouts: (workouts.data ?? []).map((r) =>
           normalizeWorkout({
@@ -392,6 +399,11 @@ export function useAppData() {
 
 export function useAuth() {
   return useSyncExternalStore(subscribe, () => state, () => SERVER_STATE);
+}
+
+/** The signed-in user's role: "admin" or "member". */
+export function useRole(): Role {
+  return useSyncExternalStore(subscribe, () => state.role, () => "member");
 }
 
 /** True once the signed-in user's data has loaded. */
