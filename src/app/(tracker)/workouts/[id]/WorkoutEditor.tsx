@@ -94,17 +94,18 @@ export function WorkoutEditor() {
 
   return (
     <div className="space-y-6">
-      <Link href="/" className="text-sm text-muted hover:text-foreground">
+      <Link href="/" className={`${btn.ghost} -ml-3`}>
         ← All workouts
       </Link>
 
-      <section className="space-y-3">
+      <section className="space-y-5">
+        <p className="eyebrow text-accent">Session</p>
         <input
           value={workout.name}
           onChange={(e) => update((w) => ({ ...w, name: e.target.value }))}
           placeholder="Workout name"
           aria-label="Workout name"
-          className="w-full rounded-lg bg-transparent px-1 py-1 text-2xl font-semibold tracking-tight outline-none focus:bg-surface"
+          className="display -mx-2 -mt-3 w-[calc(100%+1rem)] rounded-2xl bg-transparent px-2 py-1 outline-none placeholder:text-muted/50 hover:bg-surface/60 focus:bg-surface"
         />
         <div className="flex flex-wrap items-center gap-3">
           <input
@@ -119,12 +120,18 @@ export function WorkoutEditor() {
           <WorkoutTimer workout={workout} />
           <RestControls />
         </div>
-        <div>
-          <span className="text-sm text-muted">
-            {workout.exercises.length} exercises · {workoutSetCount(workout)} sets ·{" "}
-            {fmtNum(Math.round(workoutVolume(workout)))} {unit}
-          </span>
-        </div>
+        <dl className="grid grid-cols-3 gap-3">
+          {[
+            ["Exercises", String(workout.exercises.length)],
+            ["Sets", String(workoutSetCount(workout))],
+            [`Volume · ${unit}`, fmtNum(Math.round(workoutVolume(workout)))],
+          ].map(([label, value]) => (
+            <div key={label} className="card px-4 py-3">
+              <dt className="eyebrow">{label}</dt>
+              <dd className="metric mt-2 text-2xl">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section className="space-y-4">
@@ -152,7 +159,7 @@ export function WorkoutEditor() {
 
         <form
           onSubmit={addExercise}
-          className="flex gap-2 rounded-xl border border-dashed border-line p-3"
+          className="flex gap-2 rounded-[1.25rem] border border-dashed border-line bg-surface/50 p-3"
         >
           <input
             value={newExercise}
@@ -174,7 +181,7 @@ export function WorkoutEditor() {
       </section>
 
       <section>
-        <label className="text-sm font-medium text-muted" htmlFor="notes">
+        <label className="eyebrow" htmlFor="notes">
           Notes
         </label>
         <textarea
@@ -273,13 +280,13 @@ function ExerciseCard({
     "grid grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_3.5rem_2.25rem_1.75rem] items-center gap-1.5 sm:gap-2";
 
   return (
-    <article className="rounded-xl border border-line bg-surface p-4">
+    <article className="card p-5">
       <div className="mb-3 flex items-center gap-2">
         <input
           value={exercise.name}
           onChange={(e) => onChange((ex) => ({ ...ex, name: e.target.value }))}
           aria-label="Exercise name"
-          className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 font-medium text-accent outline-none focus:bg-surface-2"
+          className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-0.5 text-[17px] font-semibold tracking-tight outline-none hover:bg-surface-2/60 focus:bg-surface-2"
         />
         <button
           type="button"
@@ -291,7 +298,7 @@ function ExerciseCard({
         </button>
       </div>
 
-      <div className={`${cols} px-0.5 pb-1 text-xs text-muted`}>
+      <div className={`${cols} px-0.5 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase`}>
         <span className="text-center">Set</span>
         <span>Previous</span>
         <span className="text-center">{unit}</span>
@@ -306,7 +313,7 @@ function ExerciseCard({
           return (
             <li
               key={s.id}
-              className={`${cols} -mx-1 rounded-lg px-1 py-0.5 transition ${s.done ? "bg-accent/10" : ""}`}
+              className={`${cols} -mx-1.5 rounded-xl px-1.5 py-1 transition ${s.done ? "bg-accent/10" : ""}`}
             >
               <span className="text-center text-sm font-medium text-muted tabular-nums">
                 {i + 1}
@@ -332,7 +339,7 @@ function ExerciseCard({
                 onClick={() => toggleDone(s, prev)}
                 aria-pressed={s.done}
                 aria-label={`Mark set ${i + 1} done`}
-                className="grid h-9 place-items-center rounded-lg border border-line text-muted transition hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-fg"
+                className="grid h-9 place-items-center rounded-full border border-line text-muted transition hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-fg"
               >
                 ✓
               </button>

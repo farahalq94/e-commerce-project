@@ -46,8 +46,11 @@ export default function RoutinesPage() {
   const hydrated = useHydrated();
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">AI coach</h1>
-      <p className="mt-1 text-sm text-muted">
+      <p className="eyebrow mb-3 text-accent">Personal coaching</p>
+      <h1 className="display">
+        AI <em>coach</em>
+      </h1>
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
         Tell the coach what you want, and it writes a weekly routine for you. Then start any day as a
         workout.
       </p>
@@ -118,66 +121,66 @@ function Coach() {
 
   return (
     <>
-      <form onSubmit={generate} className="mt-6 grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
+      <form onSubmit={generate} className="mt-6 grid gap-4 card p-4 sm:grid-cols-2">
         <label className="block text-sm">
-          <span className="text-muted">Goal</span>
-          <select value={goal} onChange={(e) => setGoal(e.target.value)} className={`${field} mt-1 w-full`}>
+          <span className="eyebrow">Goal</span>
+          <select value={goal} onChange={(e) => setGoal(e.target.value)} className={`${field} mt-1.5 w-full`}>
             {GOALS.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-muted">Level</span>
-          <select value={level} onChange={(e) => setLevel(e.target.value)} className={`${field} mt-1 w-full`}>
+          <span className="eyebrow">Level</span>
+          <select value={level} onChange={(e) => setLevel(e.target.value)} className={`${field} mt-1.5 w-full`}>
             {LEVELS.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-muted">Days per week</span>
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${field} mt-1 w-full`}>
+          <span className="eyebrow">Days per week</span>
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${field} mt-1.5 w-full`}>
             {[1, 2, 3, 4, 5, 6, 7].map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-muted">Minutes per session</span>
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={`${field} mt-1 w-full`}>
+          <span className="eyebrow">Minutes per session</span>
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={`${field} mt-1.5 w-full`}>
             {[20, 30, 45, 60, 75, 90].map((n) => (
               <option key={n} value={n}>{n} min</option>
             ))}
           </select>
         </label>
         <label className="block text-sm sm:col-span-2">
-          <span className="text-muted">Equipment</span>
-          <select value={equipment} onChange={(e) => setEquipment(e.target.value)} className={`${field} mt-1 w-full`}>
+          <span className="eyebrow">Equipment</span>
+          <select value={equipment} onChange={(e) => setEquipment(e.target.value)} className={`${field} mt-1.5 w-full`}>
             {EQUIPMENT.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm sm:col-span-2">
-          <span className="text-muted">Focus (optional)</span>
+          <span className="eyebrow">Focus (optional)</span>
           <input
             value={focus}
             onChange={(e) => setFocus(e.target.value)}
             maxLength={100}
             placeholder="e.g. glutes and back"
-            className={`${field} mt-1 w-full`}
+            className={`${field} mt-1.5 w-full`}
           />
         </label>
         <label className="block text-sm sm:col-span-2">
-          <span className="text-muted">Anything the coach should know? (optional)</span>
+          <span className="eyebrow">Anything the coach should know? (optional)</span>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={300}
             rows={2}
             placeholder="e.g. sore left knee, no jumping"
-            className={`${field} mt-1 w-full resize-y`}
+            className={`${field} mt-1.5 w-full resize-y`}
           />
         </label>
         {error && (
@@ -195,15 +198,15 @@ function Coach() {
 
       {routine && (
         <section className="mt-8" aria-live="polite">
-          <h2 className="text-xl font-semibold tracking-tight">{routine.title}</h2>
+          <h2 className="font-display text-4xl leading-tight">{routine.title}</h2>
           <p className="mt-1 text-sm text-muted">{routine.summary}</p>
 
           <div className="mt-6 space-y-4">
             {routine.days.map((day, i) => (
-              <article key={i} className="rounded-xl border border-line bg-surface p-4">
+              <article key={i} className="card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="font-semibold">{day.name}</h3>
+                    <h3 className="text-[17px] font-semibold tracking-tight">{day.name}</h3>
                     {day.focus && <p className="text-xs text-muted">{day.focus}</p>}
                   </div>
                   <button type="button" onClick={() => startDay(day)} className={btn.secondary}>
@@ -239,8 +242,8 @@ function Coach() {
           </div>
 
           {routine.tips.length > 0 && (
-            <div className="mt-6 rounded-xl border border-line bg-surface-2/50 p-4">
-              <h3 className="text-sm font-semibold">Tips</h3>
+            <div className="mt-6 card-2/50 p-4">
+              <h3 className="eyebrow">Tips</h3>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
                 {routine.tips.map((t, i) => (
                   <li key={i}>{t}</li>

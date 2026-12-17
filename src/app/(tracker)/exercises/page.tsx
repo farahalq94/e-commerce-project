@@ -18,8 +18,9 @@ export default function ExercisesPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-semibold tracking-tight">Exercises</h1>
-        <p className="mt-1 text-sm text-muted">
+        <p className="eyebrow mb-3 text-accent">Library</p>
+        <h1 className="display">Exercises</h1>
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
           Personal bests and history for every exercise you have logged.
         </p>
       </section>
@@ -38,8 +39,8 @@ export default function ExercisesPage() {
       {!hydrated ? (
         <Skeleton />
       ) : all.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
-          <p className="font-medium">Nothing logged yet</p>
+        <div className="empty-state">
+          <p className="font-display text-3xl">Nothing logged yet</p>
           <p className="mt-1 text-sm text-muted">
             Exercises show up here once you log a set with reps.
           </p>
@@ -53,10 +54,10 @@ export default function ExercisesPage() {
         <ul className="space-y-3">
           {list.map((ex) => (
             <li key={ex.key}>
-              <details className="group rounded-xl border border-line bg-surface">
+              <details className="group card">
                 <summary className="flex cursor-pointer list-none items-center gap-4 p-4 [&::-webkit-details-marker]:hidden">
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-medium">{ex.name}</h3>
+                    <h3 className="truncate text-[15px] font-semibold">{ex.name}</h3>
                     <p className="mt-0.5 text-xs text-muted">
                       {ex.sessions.length} session{ex.sessions.length === 1 ? "" : "s"} · last{" "}
                       {formatDate(ex.sessions[0].date)}
@@ -69,7 +70,7 @@ export default function ExercisesPage() {
                       .map((s) => s.bestE1rm || s.best.reps || 0)}
                   />
                   <div className="text-right">
-                    <div className="text-sm font-medium tabular-nums">
+                    <div className="metric text-lg">
                       {fmtSet(ex.bestSet, unit)}
                     </div>
                     <div className="text-xs text-muted">best set</div>

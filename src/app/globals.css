@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* Colour palette (unchanged). Everything below is derived from these. */
 :root {
   --background: #f5f6f8;
   --foreground: #111418;
@@ -10,6 +11,9 @@
   --accent: #15803d;
   --accent-fg: #ffffff;
   --danger: #dc2626;
+
+  --shadow-soft: 0 1px 2px rgb(17 20 24 / 0.04), 0 12px 32px -16px rgb(17 20 24 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(17 20 24 / 0.05), 0 24px 48px -20px rgb(17 20 24 / 0.22);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +27,9 @@
     --accent: #22c55e;
     --accent-fg: #052e14;
     --danger: #f87171;
+
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 24px 48px -20px rgb(0 0 0 / 0.7);
   }
 }
 
@@ -38,11 +45,100 @@
   --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-instrument-serif);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
 }
 
 body {
-  background: var(--background);
+  /* A soft wash of the accent at the top, like morning light. */
+  background:
+    radial-gradient(60rem 28rem at 50% -12rem, color-mix(in oklab, var(--accent) 9%, transparent), transparent 70%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
+}
+
+/* ── Building blocks ─────────────────────────────────────────── */
+
+/* Surfaces: hairline border, soft shadow, generous radius. */
+@utility card {
+  border-radius: 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Links and buttons styled as cards lift slightly on hover. */
+@utility card-link {
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lift);
+    border-color: color-mix(in oklab, var(--accent) 35%, var(--line));
+  }
+}
+
+/* The inverted "spotlight" panel: dark in light mode, raised in dark mode. */
+@utility spotlight {
+  border-radius: 1.75rem;
+  color: var(--background);
+  background:
+    radial-gradient(40rem 20rem at 100% 0%, color-mix(in oklab, var(--accent) 38%, transparent), transparent 60%),
+    radial-gradient(30rem 18rem at 0% 120%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 60%),
+    var(--foreground);
+  box-shadow: var(--shadow-lift);
+  @media (prefers-color-scheme: dark) {
+    color: var(--foreground);
+    background:
+      radial-gradient(40rem 20rem at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 60%),
+      radial-gradient(30rem 18rem at 0% 120%, color-mix(in oklab, var(--accent) 10%, transparent), transparent 60%),
+      var(--surface);
+    border: 1px solid var(--line);
+  }
+}
+
+/* Empty states: dashed, airy. */
+@utility empty-state {
+  border-radius: 1.25rem;
+  border: 1px dashed var(--line);
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+/* Small uppercase label above a heading or number (athletic). */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Big serif headline (wellness). */
+@utility display {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-weight: 400;
+  font-size: 2.5rem;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  @media (width >= 40rem) {
+    font-size: 3.25rem;
+  }
+}
+
+/* Large tabular numbers for stats and timers. */
+@utility metric {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 /* Keyboard focus: a 2px accent outline on anything clickable (fields have their own ring). */
@@ -51,6 +147,19 @@ body {
   outline-offset: 2px;
 }
 
+::selection {
+  background: color-mix(in oklab, var(--accent) 25%, transparent);
+}
+
 input[type="date"] {
   color-scheme: light dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }

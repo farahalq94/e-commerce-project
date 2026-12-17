@@ -72,7 +72,7 @@ export function WorkoutLogPhotos() {
 
   return (
     <section className="mt-12">
-      <h2 className="text-lg font-semibold tracking-tight">Workout log</h2>
+      <h2 className="font-display text-3xl">Workout log</h2>
       <p className="mt-1 text-sm text-muted">
         Add one photo to each exercise. Once added, a photo stays: it can&apos;t be changed or removed here.
       </p>
@@ -93,7 +93,7 @@ export function WorkoutLogPhotos() {
             const s = state[r.id] ?? {};
             const inputId = `log-photo-${r.id}`;
             return (
-              <li key={r.id} className="overflow-hidden rounded-xl border border-line bg-surface">
+              <li key={r.id} className="overflow-hidden card">
                 {r.photo_url ? (
                   canPreview(r.photo_url) ? (
                     <a href={r.photo_url} target="_blank" rel="noreferrer">
@@ -139,7 +139,7 @@ export function WorkoutLogPhotos() {
                   </label>
                 )}
                 <div className="p-3">
-                  <p className="text-sm font-medium">{r.exercise}</p>
+                  <p className="text-[15px] font-semibold">{r.exercise}</p>
                   <p className="text-xs text-muted">
                     {day(r.workout_date)} · {r.muscle_group} · {r.sets} × {r.reps}
                     {r.is_bodyweight ? " · bodyweight" : ` @ ${Number(r.weight_kg)} kg`}

@@ -22,10 +22,10 @@ export default function CartPage() {
     const total = confirmed.reduce((n, b) => n + b.price, 0);
     return (
       <div className="mx-auto max-w-md py-10 text-center">
-        <div className="mx-auto grid size-12 place-items-center rounded-full bg-accent text-xl text-accent-fg">
+        <div className="mx-auto grid size-16 place-items-center rounded-full bg-accent text-2xl text-accent-fg shadow-[0_12px_32px_-12px_var(--accent)]">
           ✓
         </div>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">You&apos;re booked!</h1>
+        <h1 className="display mt-4">You&apos;re booked!</h1>
         <p className="mt-2 text-sm text-muted">
           {confirmed.length} class{confirmed.length === 1 ? "" : "es"} booked for{" "}
           {confirmed[0]?.attendee.name}. Total {money(total)}, paid at the front desk.
@@ -60,13 +60,14 @@ export default function CartPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-2xl font-semibold tracking-tight">Cart</h1>
-        <p className="mt-1 text-sm text-muted">Review your classes and confirm your booking.</p>
+        <p className="eyebrow mb-3 text-accent">Checkout</p>
+        <h1 className="display">Cart</h1>
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Review your classes and confirm your booking.</p>
       </section>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
-          <p className="font-medium">Your cart is empty</p>
+        <div className="empty-state">
+          <p className="font-display text-3xl">Your cart is empty</p>
           <p className="mt-1 text-sm text-muted">Add CrossFit, Pilates and more from the schedule.</p>
           <Link href="/classes" className={`${btn.primary} mt-5`}>
             Browse classes
@@ -78,11 +79,11 @@ export default function CartPage() {
             {items.map(({ session: s, cls, available }) => (
               <li
                 key={s.id}
-                className={`flex items-center gap-4 rounded-xl border border-line bg-surface p-4 ${available ? "" : "opacity-60"}`}
+                className={`card flex items-center gap-4 p-5 ${available ? "" : "opacity-60"}`}
               >
-                <span className="h-10 w-1 shrink-0 rounded-full" style={{ background: cls.color }} />
+                <span className="h-11 w-1 shrink-0 rounded-full" style={{ background: cls.color }} />
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-medium">{cls.name}</h3>
+                  <h3 className="truncate text-[15px] font-semibold">{cls.name}</h3>
                   <p className="text-xs text-muted">
                     {formatDate(s.date)} · {formatTime(s.time)} · {cls.duration} min · {s.coach}
                   </p>
@@ -92,7 +93,7 @@ export default function CartPage() {
                     </p>
                   )}
                 </div>
-                <span className="text-sm font-medium tabular-nums">{money(cls.price)}</span>
+                <span className="metric text-base">{money(cls.price)}</span>
                 <button
                   type="button"
                   onClick={() => removeFromCart(s.id)}
@@ -107,33 +108,33 @@ export default function CartPage() {
 
           <form
             onSubmit={submit}
-            className="space-y-4 rounded-xl border border-line bg-surface p-4"
+            className="card sticky top-24 space-y-4 p-6"
           >
             <div className="flex items-baseline justify-between">
-              <span className="text-sm text-muted">
+              <span className="eyebrow">
                 {bookable.length} class{bookable.length === 1 ? "" : "es"}
               </span>
-              <span className="text-xl font-semibold tabular-nums">{money(total)}</span>
+              <span className="metric text-3xl">{money(total)}</span>
             </div>
             <label className="block text-sm">
-              <span className="text-muted">Full name</span>
+              <span className="eyebrow">Full name</span>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="name"
-                className={`${field} mt-1 w-full`}
+                className={`${field} mt-1.5 w-full`}
               />
             </label>
             <label className="block text-sm">
-              <span className="text-muted">Email</span>
+              <span className="eyebrow">Email</span>
               <input
                 required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
-                className={`${field} mt-1 w-full`}
+                className={`${field} mt-1.5 w-full`}
               />
             </label>
             <button type="submit" disabled={!bookable.length} className={`${btn.primary} w-full`}>

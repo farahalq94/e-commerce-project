@@ -60,11 +60,11 @@ export function PhotoUploader() {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`rounded-xl border-2 border-dashed p-8 text-center transition ${
+        className={`rounded-[1.25rem] border-2 border-dashed p-10 text-center transition ${
           dragging ? "border-accent bg-accent/5" : "border-line bg-surface"
         }`}
       >
-        <p className="text-sm font-medium">Drop photos here</p>
+        <p className="font-display text-2xl">Drop photos here</p>
         <p className="mt-1 text-xs text-muted">{PHOTO_HINT} each</p>
         <button type="button" onClick={() => inputRef.current?.click()} className={`${btn.primary} mt-4`}>
           Choose photos
@@ -83,10 +83,10 @@ export function PhotoUploader() {
       {results.length > 0 && (
         <ul className="space-y-3" aria-live="polite">
           {results.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
+            <li key={r.id} className="flex items-center gap-3 card p-3">
               {r.state === "done" && canPreview(r.url) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- user uploads from Supabase
-                <img src={r.url} alt={r.name} className="size-14 shrink-0 rounded-lg object-cover" />
+                <img src={r.url} alt={r.name} className="size-14 shrink-0 rounded-xl object-cover" />
               ) : (
                 <div
                   className={`grid size-14 shrink-0 place-items-center rounded-lg text-lg ${

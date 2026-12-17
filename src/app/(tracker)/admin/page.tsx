@@ -20,7 +20,8 @@ export default function AdminPage() {
   const role = useRole();
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+      <p className="eyebrow mb-3 text-accent">Studio admin</p>
+      <h1 className="display">Admin</h1>
       {!hydrated ? (
         <div className="mt-6">
           <Skeleton />
@@ -120,14 +121,14 @@ function AdminTools() {
 
   return (
     <>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
         {profiles.length} {profiles.length === 1 ? "account" : "accounts"} · {admins}{" "}
         {admins === 1 ? "Admin" : "Admins"} · {upcoming.length} upcoming{" "}
         {upcoming.length === 1 ? "booking" : "bookings"}
       </p>
 
       <section className="mt-8">
-        <h2 className="text-lg font-semibold tracking-tight">Members</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Members</h2>
         <p className="mt-1 text-sm text-muted">
           Everyone starts as a Member. Admins can see every account and booking, and change roles.
         </p>
@@ -136,7 +137,7 @@ function AdminTools() {
             {roleError}
           </p>
         )}
-        <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-surface">
+        <ul className="mt-4 divide-y divide-line card">
           {profiles.map((p) => (
             <li key={p.user_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
               <div className="min-w-0 flex-1">
@@ -172,16 +173,16 @@ function AdminTools() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-lg font-semibold tracking-tight">Upcoming class bookings</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Upcoming class bookings</h2>
         <p className="mt-1 text-sm text-muted">
           Every member&apos;s bookings from today on.{pastCount > 0 && ` ${pastCount} past ${pastCount === 1 ? "booking" : "bookings"} not shown.`}
         </p>
         {upcoming.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
+          <p className="empty-state mt-4 !py-8 text-sm text-muted">
             No upcoming bookings yet.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-surface">
+          <ul className="mt-4 divide-y divide-line card">
             {upcoming.map((b) => {
               const cls = getClass(b.class_id);
               return (

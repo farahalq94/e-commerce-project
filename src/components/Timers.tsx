@@ -23,12 +23,12 @@ const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
 export function WorkoutTimer({ workout }: { workout: Workout }) {
   const running = workout.timer.startedAt !== null;
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-line bg-surface py-1 pr-1 pl-3">
+    <div className="flex items-center gap-1 rounded-full border border-line bg-surface py-1 pr-1 pl-4 shadow-soft">
       <span
         className={`size-2 rounded-full ${running ? "animate-pulse bg-accent" : "bg-muted/50"}`}
         aria-hidden
       />
-      <span className="min-w-14 px-1 font-mono text-sm tabular-nums" aria-label="Workout time">
+      <span className="metric min-w-14 px-1 text-base" aria-label="Workout time">
         <Duration timer={workout.timer} />
       </span>
       <button
@@ -120,16 +120,16 @@ function RestCountdown({ endsAt, total }: { endsAt: number; total: number }) {
     <div
       role="timer"
       aria-live="off"
-      className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-xl"
+      className="spotlight fixed inset-x-4 bottom-5 z-20 mx-auto max-w-md overflow-hidden !rounded-[1.5rem]"
     >
       <div
-        className="h-1 bg-accent transition-[width] duration-200 ease-linear"
+        className="h-1 rounded-r-full bg-accent transition-[width] duration-200 ease-linear"
         style={{ width: `${progress * 100}%` }}
       />
       <div className="flex items-center gap-3 p-3">
         <div className="flex-1">
-          <div className="text-xs text-muted">Rest</div>
-          <div className="font-mono text-2xl font-semibold tabular-nums">
+          <div className="eyebrow !text-current opacity-60">Rest</div>
+          <div className="metric mt-1 text-3xl">
             {fmtDuration(Math.ceil(remainingMs / 1000) * 1000)}
           </div>
         </div>

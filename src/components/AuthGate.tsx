@@ -14,13 +14,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
       {error && (
         <div
           role="alert"
-          className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm"
+          className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/8 px-4 py-3 text-sm"
         >
           <p className="min-w-0 flex-1 text-danger">{error}</p>
-          <button type="button" onClick={() => location.reload()} className={btn.secondary}>
+          <button
+            type="button"
+            onClick={() => location.reload()}
+            className={btn.secondary}
+          >
             Reload
           </button>
-          <button type="button" onClick={dismissError} className={btn.ghost} aria-label="Dismiss">
+          <button
+            type="button"
+            onClick={dismissError}
+            className={btn.ghost}
+            aria-label="Dismiss"
+          >
             ×
           </button>
         </div>
@@ -55,11 +64,12 @@ function SignIn() {
 
   if (checkEmail) {
     return (
-      <div className="mx-auto max-w-sm py-12 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Check your email</h1>
-        <p className="mt-2 text-sm text-muted">
-          We sent a confirmation link to {email}. Open it in this browser to finish creating
-          your account.
+      <div className="card mx-auto max-w-md px-8 py-12 text-center">
+        <p className="eyebrow text-accent">One more step</p>
+        <h1 className="display mt-3">Check your email</h1>
+        <p className="mt-4 text-[15px] leading-relaxed text-muted">
+          We sent a confirmation link to {email}. Open it in this browser to
+          finish creating your account.
         </p>
         <button
           type="button"
@@ -78,68 +88,118 @@ function SignIn() {
   const signingUp = mode === "sign-up";
 
   return (
-    <div className="mx-auto max-w-sm py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {signingUp ? "Create your account" : "Sign in"}
-      </h1>
-      <p className="mt-1 text-sm text-muted">
-        Your workouts and bookings are saved to your account, so they follow you to any device.
-      </p>
-
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-line bg-surface p-4">
-        <label className="block text-sm">
-          <span className="text-muted">Email</span>
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            className={`${field} mt-1 w-full`}
-          />
-        </label>
-        <label className="block text-sm">
-          <span className="text-muted">Password</span>
-          <input
-            required
-            type="password"
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={signingUp ? "new-password" : "current-password"}
-            className={`${field} mt-1 w-full`}
-          />
-          {signingUp && <span className="mt-1 block text-xs text-muted">At least 6 characters.</span>}
-        </label>
-        {signingUp && (
-          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
-            New accounts start as <span className="font-medium text-foreground">Members</span>: log
-            workouts, book classes and use the AI coach. An Admin can give your account Admin access.
+    <div className="grid items-stretch gap-6 md:grid-cols-[1.05fr_1fr]">
+      <aside className="spotlight relative flex flex-col justify-between overflow-hidden p-8 sm:p-10">
+        <div>
+          <p className="eyebrow !text-current opacity-60">Gym Tracker</p>
+          <h1 className="display mt-4">
+            {signingUp ? (
+              <>
+                Begin your <em>practice.</em>
+              </>
+            ) : (
+              <>
+                Welcome <em>back.</em>
+              </>
+            )}
+          </h1>
+          <p className="mt-4 max-w-xs text-[15px] leading-relaxed opacity-70">
+            Strength, recovery and ritual, in one place. Your training follows
+            you to any device.
           </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy} className={`${btn.primary} w-full`}>
-          {busy ? "Please wait…" : signingUp ? "Create account" : "Sign in"}
-        </button>
-      </form>
+        </div>
+        <ul className="mt-10 space-y-3 text-sm">
+          {[
+            "Log every set, rep and kilo",
+            "Book CrossFit, Pilates and more",
+            "An AI coach that plans your week",
+          ].map((t) => (
+            <li key={t} className="flex items-center gap-3">
+              <span
+                className="grid size-5 place-items-center rounded-full bg-accent text-[10px] text-accent-fg"
+                aria-hidden
+              >
+                ✓
+              </span>
+              <span className="opacity-85">{t}</span>
+            </li>
+          ))}
+        </ul>
+      </aside>
 
-      <p className="mt-4 text-center text-sm text-muted">
-        {signingUp ? "Already have an account?" : "New here?"}{" "}
-        <button
-          type="button"
-          onClick={() => {
-            setMode(signingUp ? "sign-in" : "sign-up");
-            setError(null);
-          }}
-          className="font-medium text-accent hover:underline"
-        >
-          {signingUp ? "Sign in" : "Create an account"}
-        </button>
-      </p>
+      <div className="flex flex-col justify-center">
+        <h2 className="text-xl font-semibold tracking-tight">
+          {signingUp ? "Create your account" : "Sign in"}
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          {signingUp ? "It takes a few seconds." : "Good to see you again."}
+        </p>
+
+        <form onSubmit={submit} className="card mt-6 space-y-4 p-5 sm:p-6">
+          <label className="block text-sm">
+            <span className="eyebrow">Email</span>
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              className={`${field} mt-1.5 w-full`}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="eyebrow">Password</span>
+            <input
+              required
+              type="password"
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={signingUp ? "new-password" : "current-password"}
+              className={`${field} mt-1.5 w-full`}
+            />
+            {signingUp && (
+              <span className="mt-1 block text-xs text-muted">
+                At least 6 characters.
+              </span>
+            )}
+          </label>
+          {signingUp && (
+            <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+              New accounts start as{" "}
+              <span className="font-medium text-foreground">Members</span>: log
+              workouts, book classes and use the AI coach. An Admin can give
+              your account Admin access.
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy}
+            className={`${btn.primary} w-full`}
+          >
+            {busy ? "Please wait…" : signingUp ? "Create account" : "Sign in"}
+          </button>
+        </form>
+
+        <p className="mt-4 text-center text-sm text-muted">
+          {signingUp ? "Already have an account?" : "New here?"}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(signingUp ? "sign-in" : "sign-up");
+              setError(null);
+            }}
+            className="font-medium text-accent hover:underline"
+          >
+            {signingUp ? "Sign in" : "Create an account"}
+          </button>
+        </p>
+      </div>
     </div>
   );
 }

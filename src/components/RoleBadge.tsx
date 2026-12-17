@@ -10,8 +10,8 @@ export function RoleBadge({ role }: { role?: Role }) {
   const r = role ?? mine;
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-        r === "admin" ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted"
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.12em] uppercase ${
+        r === "admin" ? "bg-accent/12 text-accent ring-1 ring-accent/25" : "bg-surface-2 text-muted ring-1 ring-line"
       }`}
     >
       {ROLE_LABEL[r]}

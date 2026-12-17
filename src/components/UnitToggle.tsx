@@ -9,7 +9,7 @@ export function UnitToggle() {
   const { unit } = useAppData();
   return (
     <div
-      className="flex rounded-lg border border-line p-0.5 text-xs"
+      className="flex rounded-full border border-line bg-surface-2/70 p-1 text-xs"
       role="group"
       aria-label="Weight unit"
     >
@@ -19,7 +19,7 @@ export function UnitToggle() {
           type="button"
           aria-pressed={unit === u}
           onClick={() => setUnit(u)}
-          className="rounded-md px-2.5 py-1 text-muted transition aria-pressed:bg-surface-2 aria-pressed:font-medium aria-pressed:text-foreground"
+          className="rounded-full px-3 py-1 font-medium text-muted uppercase transition aria-pressed:bg-surface aria-pressed:text-foreground aria-pressed:shadow-soft"
         >
           {u}
         </button>

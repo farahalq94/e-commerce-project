@@ -21,8 +21,9 @@ export default function BookingsPage() {
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My bookings</h1>
-          <p className="mt-1 text-sm text-muted">Classes you have booked.</p>
+          <p className="eyebrow mb-3 text-accent">Your schedule</p>
+          <h1 className="display">My bookings</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Classes you have booked.</p>
         </div>
         <Link href="/classes" className={btn.primary}>
           Book a class
@@ -32,8 +33,8 @@ export default function BookingsPage() {
       {!hydrated ? (
         <Skeleton />
       ) : bookings.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
-          <p className="font-medium">No bookings yet</p>
+        <div className="empty-state">
+          <p className="font-display text-3xl">No bookings yet</p>
           <p className="mt-1 text-sm text-muted">Book a CrossFit, Pilates or other class.</p>
         </div>
       ) : (
@@ -57,7 +58,7 @@ function BookingList({
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-medium text-muted">{title}</h2>
+      <h2 className="eyebrow">{title}</h2>
       {items.length === 0 ? (
         <p className="text-sm text-muted">Nothing here.</p>
       ) : (
@@ -67,14 +68,14 @@ function BookingList({
             return (
               <li
                 key={b.id}
-                className={`flex items-center gap-4 rounded-xl border border-line bg-surface p-4 ${cancellable ? "" : "opacity-70"}`}
+                className={`card flex items-center gap-4 p-5 ${cancellable ? "" : "opacity-70"}`}
               >
                 <span
-                  className="h-10 w-1 shrink-0 rounded-full"
+                  className="h-11 w-1 shrink-0 rounded-full"
                   style={{ background: cls?.color }}
                 />
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-medium">{cls?.name ?? "Class"}</h3>
+                  <h3 className="truncate text-[15px] font-semibold">{cls?.name ?? "Class"}</h3>
                   <p className="text-xs text-muted">
                     {formatDate(b.session.date)} · {formatTime(b.session.time)} · with{" "}
                     {b.session.coach} · {money(b.price)}
