@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Supabase Edge Functions run on Deno, not Next.js.
     "supabase/functions/**",
+    // The Expo app has its own toolchain.
+    "mobile/**",
   ]),
 ]);
 

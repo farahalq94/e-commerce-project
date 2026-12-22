@@ -2,38 +2,25 @@
 
 import { useEffect, useState, type ChangeEvent } from "react";
 import { Skeleton } from "@/components/ui";
-import { canPreview, PHOTO_ACCEPT, PHOTO_HINT, uploadPhoto } from "@/lib/photos";
+import { canPreview, PHOTO_ACCEPT, PHOTO_HINT, uploadPhoto } from "@shared/photos";
 import { createClient } from "@/lib/supabase/client";
-import type { Tables } from "@/lib/supabase/database.types";
+import { attachPhoto, loadWorkoutLog, logDay, logDetails, type LogRow } from "@shared/workoutLog";
 
-type Row = Pick<
-  Tables<"workout_log">,
-  "id" | "workout_date" | "exercise" | "muscle_group" | "sets" | "reps" | "weight_kg" | "is_bodyweight" | "photo_url"
->;
 type RowState = { busy?: boolean; error?: string };
-
-const COLUMNS = "id, workout_date, exercise, muscle_group, sets, reps, weight_kg, is_bodyweight, photo_url";
-
-const day = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 /** The workout_log table, with an upload field on each row that has no photo yet. */
 export function WorkoutLogPhotos() {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<LogRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [state, setState] = useState<Record<number, RowState>>({});
 
   useEffect(() => {
     let live = true;
-    createClient()
-      .from("workout_log")
-      .select(COLUMNS)
-      .order("workout_date")
-      .then(({ data, error }) => {
-        if (!live) return;
-        if (error) setLoadError(true);
-        else setRows(data);
-      });
+    void loadWorkoutLog(createClient()).then((data) => {
+      if (!live) return;
+      if (data) setRows(data);
+      else setLoadError(true);
+    });
     return () => {
       live = false;
     };
@@ -41,32 +28,22 @@ export function WorkoutLogPhotos() {
 
   const setRow = (id: number, s: RowState) => setState((all) => ({ ...all, [id]: s }));
 
-  async function attach(row: Row, e: ChangeEvent<HTMLInputElement>) {
+  async function attach(row: LogRow, e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setRow(row.id, { busy: true });
 
     // 1. The file goes to the bucket.
-    const upload = await uploadPhoto(file);
+    const upload = await uploadPhoto(createClient(), file, file);
     if (!upload.ok) return setRow(row.id, { error: upload.reason });
 
     // 2. Its link is saved in the row (allowed only while the row has no photo).
-    const { data, error } = await createClient()
-      .from("workout_log")
-      .update({ photo_url: upload.url })
-      .eq("id", row.id)
-      .is("photo_url", null)
-      .select(COLUMNS)
-      .maybeSingle();
-    if (error || !data) {
-      return setRow(row.id, {
-        error: "Sorry, this row already has a photo, or the link couldn't be saved. Please reload and try again.",
-      });
-    }
+    const saved = await attachPhoto(createClient(), row.id, upload.url);
+    if (!saved.ok) return setRow(row.id, { error: saved.reason });
 
     // 3. The picture shows.
-    setRows((rs) => rs?.map((r) => (r.id === row.id ? data : r)) ?? rs);
+    setRows((rs) => rs?.map((r) => (r.id === row.id ? saved.row : r)) ?? rs);
     setRow(row.id, {});
   }
 
@@ -100,7 +77,7 @@ export function WorkoutLogPhotos() {
                       {/* eslint-disable-next-line @next/next/no-img-element -- user uploads from Supabase */}
                       <img
                         src={r.photo_url}
-                        alt={`${r.exercise} on ${day(r.workout_date)}`}
+                        alt={`${r.exercise} on ${logDay(r.workout_date)}`}
                         className="aspect-[4/3] w-full bg-surface-2 object-cover"
                       />
                     </a>
@@ -132,7 +109,7 @@ export function WorkoutLogPhotos() {
                       type="file"
                       accept={PHOTO_ACCEPT}
                       disabled={s.busy}
-                      aria-label={`Add a photo for ${r.exercise} on ${day(r.workout_date)}`}
+                      aria-label={`Add a photo for ${r.exercise} on ${logDay(r.workout_date)}`}
                       onChange={(e) => void attach(r, e)}
                       className="sr-only"
                     />
@@ -141,8 +118,7 @@ export function WorkoutLogPhotos() {
                 <div className="p-3">
                   <p className="text-[15px] font-semibold">{r.exercise}</p>
                   <p className="text-xs text-muted">
-                    {day(r.workout_date)} · {r.muscle_group} · {r.sets} × {r.reps}
-                    {r.is_bodyweight ? " · bodyweight" : ` @ ${Number(r.weight_kg)} kg`}
+                    {logDetails(r)}
                   </p>
                   {s.error && (
                     <p role="alert" className="mt-2 text-xs text-danger">

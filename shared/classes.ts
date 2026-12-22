@@ -1,4 +1,4 @@
-import gym from "../../supabase/functions/_shared/gym-classes.json";
+import gym from "../supabase/functions/_shared/gym-classes.json";
 import { toISO } from "./stats";
 import type { ClassSession } from "./types";
 

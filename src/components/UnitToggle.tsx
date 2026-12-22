@@ -1,7 +1,7 @@
 "use client";
 
 import { setUnit, useAppData } from "@/lib/store";
-import type { Unit } from "@/lib/types";
+import type { Unit } from "@shared/types";
 
 const units: Unit[] = ["kg", "lb"];
 

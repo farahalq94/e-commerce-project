@@ -3,44 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { btn, field, Skeleton } from "@/components/ui";
-import { createWorkout, uid, updateWorkout, useHydrated } from "@/lib/store";
+import { createWorkout, updateWorkout, useHydrated } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-
-/** Must match the workout-routine Edge Function. */
-const GOALS = [
-  ["build_muscle", "Build muscle"],
-  ["get_stronger", "Get stronger"],
-  ["lose_fat", "Lose fat"],
-  ["endurance", "Endurance"],
-  ["general_fitness", "General fitness"],
-] as const;
-const LEVELS = [
-  ["beginner", "Beginner"],
-  ["intermediate", "Intermediate"],
-  ["advanced", "Advanced"],
-] as const;
-const EQUIPMENT = [
-  ["full_gym", "Full gym"],
-  ["home_gym", "Home gym (dumbbells, bench, pull-up bar)"],
-  ["dumbbells_only", "Dumbbells only"],
-  ["bodyweight_only", "Bodyweight only"],
-] as const;
-
-type Exercise = { name: string; sets: number; reps: string; rest_seconds: number; notes: string };
-type Day = { name: string; focus: string; warmup: string; exercises: Exercise[]; cooldown: string };
-type Routine = { title: string; summary: string; days: Day[]; tips: string[] };
-
-const SAVED = "gym-tracker:routine";
-
-function loadSaved(): Routine | null {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED) ?? "null");
-  } catch {
-    return null;
-  }
-}
-
-const rest = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s} s`);
+import {
+  applyRoutineDay,
+  DAYS_PER_WEEK,
+  DEFAULT_REQUEST,
+  EQUIPMENT,
+  FOCUS_MAX,
+  fmtRest,
+  GOALS,
+  LEVELS,
+  NOTES_MAX,
+  parseRoutine,
+  requestRoutine,
+  ROUTINE_KEY,
+  SESSION_MINUTES,
+  type Routine,
+  type RoutineDay,
+  type RoutineRequest,
+} from "@shared/coach";
 
 export default function RoutinesPage() {
   const hydrated = useHydrated();
@@ -61,61 +43,28 @@ export default function RoutinesPage() {
 
 function Coach() {
   const router = useRouter();
-  const [goal, setGoal] = useState("build_muscle");
-  const [level, setLevel] = useState("beginner");
-  const [days, setDays] = useState(3);
-  const [minutes, setMinutes] = useState(45);
-  const [equipment, setEquipment] = useState("full_gym");
-  const [focus, setFocus] = useState("");
-  const [notes, setNotes] = useState("");
+  const [request, setRequest] = useState(DEFAULT_REQUEST);
+  const change = (patch: Partial<RoutineRequest>) => setRequest((r) => ({ ...r, ...patch }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [routine, setRoutine] = useState<Routine | null>(loadSaved);
+  const [routine, setRoutine] = useState<Routine | null>(() =>
+    parseRoutine(localStorage.getItem(ROUTINE_KEY)),
+  );
 
   async function generate(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { data, error } = await createClient().functions.invoke<{ routine: Routine }>("workout-routine", {
-      body: {
-        goal,
-        level,
-        days_per_week: days,
-        minutes_per_session: minutes,
-        equipment,
-        focus: focus.trim(),
-        notes: notes.trim(),
-      },
-    });
+    const res = await requestRoutine(createClient(), request);
     setBusy(false);
-    if (error || !data?.routine) {
-      let message = "Sorry, the AI coach couldn't write a routine just now. Please try again in a moment.";
-      try {
-        const body = await (error as { context?: Response })?.context?.json();
-        if (typeof body?.error === "string") message = body.error;
-      } catch {}
-      setError(message);
-      return;
-    }
-    setRoutine(data.routine);
-    localStorage.setItem(SAVED, JSON.stringify(data.routine));
+    if (!res.ok) return setError(res.reason);
+    setRoutine(res.routine);
+    localStorage.setItem(ROUTINE_KEY, JSON.stringify(res.routine));
   }
 
-  function startDay(day: Day) {
+  function startDay(day: RoutineDay) {
     const w = createWorkout();
-    const plan = day.exercises
-      .map((e) => `${e.name}: ${e.sets} × ${e.reps}, rest ${rest(e.rest_seconds)}${e.notes ? ` (${e.notes})` : ""}`)
-      .join("\n");
-    updateWorkout(w.id, (cur) => ({
-      ...cur,
-      name: day.name,
-      notes: `From AI routine "${routine?.title ?? ""}"\nWarm-up: ${day.warmup}\n${plan}\nCool-down: ${day.cooldown}`,
-      exercises: day.exercises.map((e) => ({
-        id: uid(),
-        name: e.name,
-        sets: Array.from({ length: e.sets }, () => ({ id: uid(), weight: null, reps: null, done: false })),
-      })),
-    }));
+    updateWorkout(w.id, (cur) => applyRoutineDay(cur, day, routine?.title ?? ""));
     router.push(`/workouts/${w.id}`);
   }
 
@@ -124,7 +73,7 @@ function Coach() {
       <form onSubmit={generate} className="mt-6 grid gap-4 card p-4 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="eyebrow">Goal</span>
-          <select value={goal} onChange={(e) => setGoal(e.target.value)} className={`${field} mt-1.5 w-full`}>
+          <select value={request.goal} onChange={(e) => change({ goal: e.target.value })} className={`${field} mt-1.5 w-full`}>
             {GOALS.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
@@ -132,7 +81,7 @@ function Coach() {
         </label>
         <label className="block text-sm">
           <span className="eyebrow">Level</span>
-          <select value={level} onChange={(e) => setLevel(e.target.value)} className={`${field} mt-1.5 w-full`}>
+          <select value={request.level} onChange={(e) => change({ level: e.target.value })} className={`${field} mt-1.5 w-full`}>
             {LEVELS.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
@@ -140,23 +89,23 @@ function Coach() {
         </label>
         <label className="block text-sm">
           <span className="eyebrow">Days per week</span>
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${field} mt-1.5 w-full`}>
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+          <select value={request.days} onChange={(e) => change({ days: Number(e.target.value) })} className={`${field} mt-1.5 w-full`}>
+            {DAYS_PER_WEEK.map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm">
           <span className="eyebrow">Minutes per session</span>
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={`${field} mt-1.5 w-full`}>
-            {[20, 30, 45, 60, 75, 90].map((n) => (
+          <select value={request.minutes} onChange={(e) => change({ minutes: Number(e.target.value) })} className={`${field} mt-1.5 w-full`}>
+            {SESSION_MINUTES.map((n) => (
               <option key={n} value={n}>{n} min</option>
             ))}
           </select>
         </label>
         <label className="block text-sm sm:col-span-2">
           <span className="eyebrow">Equipment</span>
-          <select value={equipment} onChange={(e) => setEquipment(e.target.value)} className={`${field} mt-1.5 w-full`}>
+          <select value={request.equipment} onChange={(e) => change({ equipment: e.target.value })} className={`${field} mt-1.5 w-full`}>
             {EQUIPMENT.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
@@ -165,9 +114,9 @@ function Coach() {
         <label className="block text-sm sm:col-span-2">
           <span className="eyebrow">Focus (optional)</span>
           <input
-            value={focus}
-            onChange={(e) => setFocus(e.target.value)}
-            maxLength={100}
+            value={request.focus}
+            onChange={(e) => change({ focus: e.target.value })}
+            maxLength={FOCUS_MAX}
             placeholder="e.g. glutes and back"
             className={`${field} mt-1.5 w-full`}
           />
@@ -175,9 +124,9 @@ function Coach() {
         <label className="block text-sm sm:col-span-2">
           <span className="eyebrow">Anything the coach should know? (optional)</span>
           <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={300}
+            value={request.notes}
+            onChange={(e) => change({ notes: e.target.value })}
+            maxLength={NOTES_MAX}
             rows={2}
             placeholder="e.g. sore left knee, no jumping"
             className={`${field} mt-1.5 w-full resize-y`}
@@ -227,7 +176,7 @@ function Coach() {
                       </div>
                       <p className="shrink-0 text-sm tabular-nums">
                         {e.sets} × {e.reps}
-                        <span className="ml-2 text-xs text-muted">rest {rest(e.rest_seconds)}</span>
+                        <span className="ml-2 text-xs text-muted">rest {fmtRest(e.rest_seconds)}</span>
                       </p>
                     </li>
                   ))}

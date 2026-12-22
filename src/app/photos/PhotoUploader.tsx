@@ -2,7 +2,8 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { btn } from "@/components/ui";
-import { canPreview, checkPhoto, PHOTO_ACCEPT, PHOTO_HINT, uploadPhoto } from "@/lib/photos";
+import { canPreview, checkPhoto, PHOTO_ACCEPT, PHOTO_HINT, uploadPhoto } from "@shared/photos";
+import { createClient } from "@/lib/supabase/client";
 
 type Result =
   | { id: string; name: string; state: "uploading" }
@@ -30,7 +31,7 @@ export function PhotoUploader() {
     await Promise.all(
       queued.map(async ({ file, id }) => {
         if (checkPhoto(file)) return;
-        const res = await uploadPhoto(file);
+        const res = await uploadPhoto(createClient(), file, file);
         update(
           res.ok
             ? { id, name: file.name, state: "done", url: res.url }

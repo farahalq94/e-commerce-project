@@ -1,8 +1,12 @@
-import exerciseNames from "../../supabase/functions/_shared/exercises.json";
+import exerciseNames from "../supabase/functions/_shared/exercises.json";
 import type { Unit, Workout, WorkoutSet, WorkoutTimer } from "./types";
 
 export const timerElapsed = (t: WorkoutTimer, now: number) =>
   t.elapsedMs + (t.startedAt ? Math.max(0, now - t.startedAt) : 0);
+
+/** Time left in a rest. The shared clock can lag a tick, so never show more than the total. */
+export const restRemaining = (endsAt: number, totalSeconds: number, now: number) =>
+  Math.min(totalSeconds * 1000, Math.max(0, endsAt - now));
 
 /** 75_000 → "1:15", 3_725_000 → "1:02:05" */
 export function fmtDuration(ms: number) {

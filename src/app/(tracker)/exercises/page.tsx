@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { field, Skeleton } from "@/components/ui";
-import { fmtNum, fmtSet, formatDate, summarizeExercises } from "@/lib/stats";
+import { fmtNum, fmtSet, formatDate, summarizeExercises } from "@shared/stats";
 import { useAppData, useHydrated } from "@/lib/store";
 
 export default function ExercisesPage() {

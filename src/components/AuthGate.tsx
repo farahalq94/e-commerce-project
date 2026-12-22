@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { dismissError, signIn, signUp, useAuth } from "@/lib/store";
+import { MIN_PASSWORD } from "@shared/passwordReset";
+import { ForgotPassword } from "./ForgotPassword";
 import { btn, field } from "./ui";
 
 /** Shows the page when signed in, the sign-in screen when not. */
@@ -46,6 +48,7 @@ function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -61,6 +64,8 @@ function SignIn() {
     }
     setBusy(false);
   }
+
+  if (forgot) return <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} />;
 
   if (checkEmail) {
     return (
@@ -152,7 +157,7 @@ function SignIn() {
             <input
               required
               type="password"
-              minLength={6}
+              minLength={MIN_PASSWORD}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={signingUp ? "new-password" : "current-password"}
@@ -160,7 +165,7 @@ function SignIn() {
             />
             {signingUp && (
               <span className="mt-1 block text-xs text-muted">
-                At least 6 characters.
+                At least {MIN_PASSWORD} characters.
               </span>
             )}
           </label>
@@ -186,6 +191,20 @@ function SignIn() {
           </button>
         </form>
 
+        {!signingUp && (
+          <p className="mt-4 text-center text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setForgot(true);
+                setError(null);
+              }}
+              className="font-medium text-accent hover:underline"
+            >
+              Forgot password?
+            </button>
+          </p>
+        )}
         <p className="mt-4 text-center text-sm text-muted">
           {signingUp ? "Already have an account?" : "New here?"}{" "}
           <button

@@ -1,4 +1,6 @@
-import { createClient } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
+import { uid } from "./id";
 
 /** Shared rules for the "photos" storage bucket. Keep in step with its settings in Supabase. */
 const BUCKET = "photos";
@@ -35,14 +37,22 @@ const NOT_A_PHOTO =
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-function contentType(file: File): string | null {
+/** What the rules need to know about a file. A browser File fits; so does a picked phone photo. */
+export interface PhotoInfo {
+  name: string;
+  /** MIME type, or "" when unknown */
+  type: string;
+  size: number;
+}
+
+function contentType(file: PhotoInfo): string | null {
   if (TYPES[file.type]) return file.type;
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   return file.type === "" || file.type === "application/octet-stream" ? (BY_EXTENSION[ext] ?? null) : null;
 }
 
 /** Why a file can't be added, in plain words, or null if it's fine. */
-export function checkPhoto(file: File): string | null {
+export function checkPhoto(file: PhotoInfo): string | null {
   if (!contentType(file)) return NOT_A_PHOTO;
   if (file.size > MAX_BYTES) {
     return `Sorry, this photo is ${mb(file.size)}, and the limit is 5 MB. Try a smaller version, or take a screenshot of it.`;
@@ -66,14 +76,18 @@ export const canPreview = (url: string) => !/\.hei[cf]$/i.test(url);
 
 export type PhotoUpload = { ok: true; url: string } | { ok: false; reason: string };
 
-/** Checks the file, then puts it in the bucket under uploads/ and returns its public link. */
-export async function uploadPhoto(file: File): Promise<PhotoUpload> {
+/** Checks the photo, then puts it in the bucket under uploads/ and returns its public link. */
+export async function uploadPhoto(
+  db: SupabaseClient<Database>,
+  file: PhotoInfo,
+  body: Blob | ArrayBuffer,
+): Promise<PhotoUpload> {
   const problem = checkPhoto(file);
   if (problem) return { ok: false, reason: problem };
   const type = contentType(file)!;
-  const path = `uploads/${crypto.randomUUID()}.${TYPES[type]}`;
-  const storage = createClient().storage.from(BUCKET);
-  const { error } = await storage.upload(path, file, {
+  const path = `uploads/${uid()}.${TYPES[type]}`;
+  const storage = db.storage.from(BUCKET);
+  const { error } = await storage.upload(path, body, {
     contentType: type,
     upsert: false,
     cacheControl: "31536000",

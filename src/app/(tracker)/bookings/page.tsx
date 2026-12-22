@@ -2,20 +2,17 @@
 
 import Link from "next/link";
 import { btn, Skeleton } from "@/components/ui";
-import { formatTime, getClass, isUpcoming, money, sessionStart } from "@/lib/classes";
-import { formatDate } from "@/lib/stats";
+import { formatTime, getClass, money } from "@shared/classes";
+import { formatDate } from "@shared/stats";
+import { splitBookings } from "@shared/summary";
 import { cancelBooking, useAppData, useHydrated } from "@/lib/store";
-import type { Booking } from "@/lib/types";
-
-const byStart = (a: Booking, b: Booking) =>
-  sessionStart(a.session).getTime() - sessionStart(b.session).getTime();
+import type { Booking } from "@shared/types";
 
 export default function BookingsPage() {
   const hydrated = useHydrated();
   const { bookings } = useAppData();
 
-  const upcoming = bookings.filter((b) => isUpcoming(b.session)).sort(byStart);
-  const past = bookings.filter((b) => !isUpcoming(b.session)).sort((a, b) => byStart(b, a));
+  const { upcoming, past } = splitBookings(bookings);
 
   return (
     <div className="space-y-6">

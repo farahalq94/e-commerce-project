@@ -10,7 +10,7 @@ import {
   money,
   spotsLeft,
   upcomingSessions,
-} from "@/lib/classes";
+} from "@shared/classes";
 import { addToCart, removeFromCart, useAppData, useHydrated } from "@/lib/store";
 
 export default function ClassesPage() {

@@ -8,13 +8,13 @@ import { RoleBadge } from "@/components/RoleBadge";
 import { btn, PageHeader, Skeleton } from "@/components/ui";
 import { UnitToggle } from "@/components/UnitToggle";
 import {
-  daysAgoISO,
   fmtNum,
   sortWorkouts,
   todayISO,
   workoutSetCount,
   workoutVolume,
-} from "@/lib/stats";
+} from "@shared/stats";
+import { greeting, homeStats, NO_STATS, setsPerDay, WEEKLY_GOAL, weeklyGoalText } from "@shared/summary";
 import {
   createWorkout,
   exportJSON,
@@ -33,36 +33,10 @@ export default function Home() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const sorted = useMemo(() => sortWorkouts(workouts), [workouts]);
-  const stats = useMemo(() => {
-    const weekStart = hydrated ? daysAgoISO(6) : "";
-    return {
-      total: workouts.length,
-      week: workouts.filter((w) => w.date >= weekStart).length,
-      volume: workouts.reduce((n, w) => n + workoutVolume(w), 0),
-      sets: workouts.reduce((n, w) => n + workoutSetCount(w), 0),
-    };
-  }, [workouts, hydrated]);
-
-  // Sets per day over the last 7 days, oldest first.
-  const days = useMemo(() => {
-    if (!hydrated) return [];
-    return [6, 5, 4, 3, 2, 1, 0].map((ago) => {
-      const iso = daysAgoISO(ago);
-      const sets = workouts
-        .filter((w) => w.date === iso)
-        .reduce((n, w) => n + workoutSetCount(w), 0);
-      const label = new Date(`${iso}T00:00`).toLocaleDateString(undefined, { weekday: "narrow" });
-      return { iso, sets, label, today: ago === 0 };
-    });
-  }, [workouts, hydrated]);
+  // Dates depend on the visitor's clock, so wait until we're in the browser.
+  const stats = useMemo(() => (hydrated ? homeStats(workouts) : NO_STATS), [workouts, hydrated]);
+  const days = useMemo(() => (hydrated ? setsPerDay(workouts) : []), [workouts, hydrated]);
   const maxSets = Math.max(1, ...days.map((d) => d.sets));
-  const greeting = !hydrated
-    ? "Welcome"
-    : new Date().getHours() < 12
-      ? "Good morning"
-      : new Date().getHours() < 18
-        ? "Good afternoon"
-        : "Good evening";
 
   function start() {
     const w = createWorkout();
@@ -99,7 +73,7 @@ export default function Home() {
   return (
     <div className="space-y-10">
       <PageHeader
-        eyebrow={greeting}
+        eyebrow={hydrated ? greeting() : "Welcome"}
         title={
           <>
             Your <em>training</em>
@@ -122,9 +96,7 @@ export default function Home() {
               <span className="ml-1.5 text-xl font-medium opacity-50">/ {WEEKLY_GOAL}</span>
             </p>
             <p className="mt-1.5 text-sm opacity-70">
-              {stats.week >= WEEKLY_GOAL
-                ? "Weekly goal reached. Beautiful work."
-                : `${WEEKLY_GOAL - stats.week} more ${WEEKLY_GOAL - stats.week === 1 ? "session" : "sessions"} to your goal`}
+              {weeklyGoalText(stats.week)}
             </p>
           </div>
         </div>
@@ -270,8 +242,6 @@ export default function Home() {
     </div>
   );
 }
-
-const WEEKLY_GOAL = 4;
 
 function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (

@@ -6,25 +6,33 @@ import { useMemo, useState, type FormEvent } from "react";
 import { RestControls, WorkoutTimer } from "@/components/Timers";
 import { btn, field, NumberInput, Skeleton } from "@/components/ui";
 import {
-  DEFAULT_EXERCISES,
-  exerciseKey,
   fmtNum,
   fmtSet,
   isLogged,
   previousSets,
   workoutSetCount,
   workoutVolume,
-} from "@/lib/stats";
+} from "@shared/stats";
 import {
   deleteWorkout,
   pauseWorkoutTimer,
   startRest,
-  uid,
   updateWorkout,
   useAppData,
   useHydrated,
 } from "@/lib/store";
-import type { Unit, Workout, WorkoutExercise, WorkoutSet } from "@/lib/types";
+import {
+  addExercise,
+  addSet,
+  editExercise,
+  exerciseSuggestions,
+  matchExercise,
+  removeExercise,
+  removeSet,
+  setSetDone,
+  setSetValue,
+} from "@shared/workoutEdits";
+import type { Unit, Workout, WorkoutExercise, WorkoutSet } from "@shared/types";
 
 export function WorkoutEditor() {
   const { id } = useParams<{ id: string }>();
@@ -35,15 +43,7 @@ export function WorkoutEditor() {
 
   const workout = workouts.find((w) => w.id === id);
 
-  const suggestions = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const w of workouts)
-      for (const e of w.exercises)
-        if (e.name.trim()) names.set(exerciseKey(e.name), e.name.trim());
-    for (const n of DEFAULT_EXERCISES)
-      if (!names.has(exerciseKey(n))) names.set(exerciseKey(n), n);
-    return [...names.values()].sort((a, b) => a.localeCompare(b));
-  }, [workouts]);
+  const suggestions = useMemo(() => exerciseSuggestions(workouts), [workouts]);
 
   if (!hydrated) return <Skeleton />;
   if (!workout) {
@@ -61,28 +61,11 @@ export function WorkoutEditor() {
   }
 
   const update = (fn: (w: Workout) => Workout) => updateWorkout(workout.id, fn);
-  const updateExercise = (
-    exId: string,
-    fn: (e: WorkoutExercise) => WorkoutExercise,
-  ) =>
-    update((w) => ({
-      ...w,
-      exercises: w.exercises.map((e) => (e.id === exId ? fn(e) : e)),
-    }));
 
-  function addExercise(e: FormEvent) {
+  function submitExercise(e: FormEvent) {
     e.preventDefault();
-    const typed = newExercise.trim();
-    if (!typed) return;
-    const name =
-      suggestions.find((n) => exerciseKey(n) === exerciseKey(typed)) ?? typed;
-    update((w) => ({
-      ...w,
-      exercises: [
-        ...w.exercises,
-        { id: uid(), name, sets: [{ id: uid(), weight: null, reps: null, done: false }] },
-      ],
-    }));
+    if (!newExercise.trim()) return;
+    update((w) => addExercise(w, matchExercise(suggestions, newExercise)));
     setNewExercise("");
   }
 
@@ -141,7 +124,7 @@ export function WorkoutEditor() {
             exercise={ex}
             unit={unit}
             previous={previousSets(workouts, workout, ex.name)}
-            onChange={(fn) => updateExercise(ex.id, fn)}
+            onChange={(fn) => update((w) => editExercise(w, ex.id, fn))}
             onSetDone={() => startRest()}
             onRemove={() => {
               if (
@@ -149,16 +132,13 @@ export function WorkoutEditor() {
                 !confirm(`Remove ${ex.name} and its sets from this workout?`)
               )
                 return;
-              update((w) => ({
-                ...w,
-                exercises: w.exercises.filter((e) => e.id !== ex.id),
-              }));
+              update((w) => removeExercise(w, ex.id));
             }}
           />
         ))}
 
         <form
-          onSubmit={addExercise}
+          onSubmit={submitExercise}
           className="flex gap-2 rounded-[1.25rem] border border-dashed border-line bg-surface/50 p-3"
         >
           <input
@@ -231,50 +211,11 @@ function ExerciseCard({
   onSetDone: () => void;
   onRemove: () => void;
 }) {
-  const setField = (setId: string, key: "weight" | "reps", v: number | null) =>
-    onChange((e) => ({
-      ...e,
-      sets: e.sets.map((s) => (s.id === setId ? { ...s, [key]: v } : s)),
-    }));
-
-  const addSet = () =>
-    onChange((e) => {
-      const last = e.sets.at(-1);
-      return {
-        ...e,
-        sets: [
-          ...e.sets,
-          {
-            id: uid(),
-            weight: last?.weight ?? null,
-            reps: last?.reps ?? null,
-            done: false,
-          },
-        ],
-      };
-    });
-
   /** Ticks a set off (filling blanks from last time) and starts the rest timer. */
   const toggleDone = (set: WorkoutSet, prev: WorkoutSet | undefined) => {
-    const done = !set.done;
-    onChange((e) => ({
-      ...e,
-      sets: e.sets.map((s) =>
-        s.id === set.id
-          ? {
-              ...s,
-              done,
-              weight: done ? (s.weight ?? prev?.weight ?? null) : s.weight,
-              reps: done ? (s.reps ?? prev?.reps ?? null) : s.reps,
-            }
-          : s,
-      ),
-    }));
-    if (done) onSetDone();
+    onChange((e) => setSetDone(e, set.id, !set.done, prev));
+    if (!set.done) onSetDone();
   };
-
-  const removeSet = (setId: string) =>
-    onChange((e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }));
 
   const cols =
     "grid grid-cols-[1.5rem_minmax(0,1fr)_4.25rem_3.5rem_2.25rem_1.75rem] items-center gap-1.5 sm:gap-2";
@@ -324,13 +265,13 @@ function ExerciseCard({
               <NumberInput
                 decimal
                 value={s.weight}
-                onValueChange={(v) => setField(s.id, "weight", v)}
+                onValueChange={(v) => onChange((e) => setSetValue(e, s.id, "weight", v))}
                 placeholder={prev?.weight != null ? fmtNum(prev.weight) : "0"}
                 aria-label={`Set ${i + 1} weight (${unit})`}
               />
               <NumberInput
                 value={s.reps}
-                onValueChange={(v) => setField(s.id, "reps", v)}
+                onValueChange={(v) => onChange((e) => setSetValue(e, s.id, "reps", v))}
                 placeholder={prev?.reps != null ? String(prev.reps) : "0"}
                 aria-label={`Set ${i + 1} reps`}
               />
@@ -345,7 +286,7 @@ function ExerciseCard({
               </button>
               <button
                 type="button"
-                onClick={() => removeSet(s.id)}
+                onClick={() => onChange((e) => removeSet(e, s.id))}
                 className={btn.ghost}
                 aria-label={`Delete set ${i + 1}`}
               >
@@ -356,7 +297,7 @@ function ExerciseCard({
         })}
       </ul>
 
-      <button type="button" onClick={addSet} className={`${btn.secondary} mt-3 w-full`}>
+      <button type="button" onClick={() => onChange(addSet)} className={`${btn.secondary} mt-3 w-full`}>
         ＋ Add set
       </button>
     </article>

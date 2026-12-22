@@ -1,8 +1,7 @@
 "use client";
 
 import { useRole, type Role } from "@/lib/store";
-
-export const ROLE_LABEL: Record<Role, string> = { member: "Member", admin: "Admin" };
+import { ROLE_LABEL } from "@shared/admin";
 
 /** Small label showing a role; the signed-in user's own role when `role` is left out. */
 export function RoleBadge({ role }: { role?: Role }) {

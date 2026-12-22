@@ -1,19 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ROLE_LABEL, RoleBadge } from "@/components/RoleBadge";
+import { RoleBadge } from "@/components/RoleBadge";
 import { field, Skeleton } from "@/components/ui";
-import { formatTime, getClass, money } from "@/lib/classes";
-import { formatDate, todayISO } from "@/lib/stats";
+import { formatTime, getClass, money } from "@shared/classes";
+import { formatDate, todayISO } from "@shared/stats";
 import { useAuth, useHydrated, useRole, type Role } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-import type { Tables } from "@/lib/supabase/database.types";
-
-type Profile = Pick<Tables<"profiles">, "user_id" | "email" | "role" | "created_at">;
-type Booking = Pick<
-  Tables<"bookings">,
-  "id" | "user_id" | "class_id" | "date" | "time" | "coach" | "price" | "attendee_name" | "attendee_email" | "booked_at"
->;
+import { changeRole, loadAdminData, ROLE_LABEL, type AdminBooking, type Profile } from "@shared/admin";
 
 export default function AdminPage() {
   const hydrated = useHydrated();
@@ -40,26 +34,18 @@ export default function AdminPage() {
 function AdminTools() {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    const db = createClient();
-    Promise.all([
-      db.from("profiles").select("user_id, email, role, created_at").order("created_at"),
-      db
-        .from("bookings")
-        .select("id, user_id, class_id, date, time, coach, price, attendee_name, attendee_email, booked_at")
-        .order("date")
-        .order("time"),
-    ]).then(([p, b]) => {
+    void loadAdminData(createClient()).then((data) => {
       if (!live) return;
-      if (p.error || b.error) return setLoadError(true);
-      setProfiles(p.data);
-      setBookings(b.data);
+      if (!data) return setLoadError(true);
+      setProfiles(data.profiles);
+      setBookings(data.bookings);
     });
     return () => {
       live = false;
@@ -77,7 +63,7 @@ function AdminTools() {
   const pastCount = bookings.length - upcoming.length;
   const admins = profiles?.filter((p) => p.role === "admin").length ?? 0;
 
-  async function changeRole(p: Profile, next: Role) {
+  async function setRole(p: Profile, next: Role) {
     if (next === p.role) return;
     if (p.user_id === user?.id && next !== "admin") {
       const ok = confirm("Remove your own Admin access? You won't be able to open this page afterwards.");
@@ -85,23 +71,11 @@ function AdminTools() {
     }
     setSaving(p.user_id);
     setRoleError(null);
-    const { data, error } = await createClient()
-      .from("profiles")
-      .update({ role: next })
-      .eq("user_id", p.user_id)
-      .select("user_id, email, role, created_at")
-      .maybeSingle();
+    const res = await changeRole(createClient(), p.user_id, next);
     setSaving(null);
-    if (error || !data) {
-      setRoleError(
-        error?.message.includes("at least one admin")
-          ? "Sorry, there must always be at least one Admin. Make someone else Admin first."
-          : "Sorry, the role couldn't be changed. Please reload and try again.",
-      );
-      return;
-    }
+    if (!res.ok) return setRoleError(res.reason);
     if (p.user_id === user?.id) return location.reload();
-    setProfiles((ps) => ps?.map((x) => (x.user_id === p.user_id ? data : x)) ?? ps);
+    setProfiles((ps) => ps?.map((x) => (x.user_id === p.user_id ? res.profile : x)) ?? ps);
   }
 
   if (loadError) {
@@ -156,7 +130,7 @@ function AdminTools() {
                 <select
                   value={p.role}
                   disabled={saving === p.user_id}
-                  onChange={(e) => void changeRole(p, e.target.value as Role)}
+                  onChange={(e) => void setRole(p, e.target.value as Role)}
                   aria-label={`Role for ${p.email}`}
                   className={`${field} py-1.5`}
                 >

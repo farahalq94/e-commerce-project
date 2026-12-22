@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The Expo app doesn't use these classes. */
+@source not "../../mobile";
 
 /* Colour palette (unchanged). Everything below is derived from these. */
 :root {

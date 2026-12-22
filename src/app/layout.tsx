@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { Header } from "@/components/Header";
+import { RecoveryRedirect } from "@/components/RecoveryRedirect";
 import { RestBar } from "@/components/Timers";
 import "./globals.css";
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
+        <RecoveryRedirect />
         <Header />
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-10 pb-32 sm:px-6 sm:pt-14">
           {children}

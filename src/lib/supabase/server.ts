@@ -1,6 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import type { Database } from "./database.types";
+import type { Database } from "@shared/database.types";
 import { cookies } from "next/headers";
 
 /** Supabase client for Server Components, Server Actions and Route Handlers. */

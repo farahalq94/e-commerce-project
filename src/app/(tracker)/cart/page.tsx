@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { btn, field, Skeleton } from "@/components/ui";
-import { formatTime, getClass, isUpcoming, money } from "@/lib/classes";
-import { formatDate } from "@/lib/stats";
+import { formatTime, money } from "@shared/classes";
+import { formatDate } from "@shared/stats";
+import { cartSummary } from "@shared/summary";
 import { checkoutCart, removeFromCart, useAppData, useAuth, useHydrated } from "@/lib/store";
-import type { Booking } from "@/lib/types";
+import type { Booking } from "@shared/types";
 
 export default function CartPage() {
   const hydrated = useHydrated();
@@ -42,18 +43,11 @@ export default function CartPage() {
     );
   }
 
-  const booked = new Set(bookings.map((b) => b.session.id));
-  const items = cart.map((s) => ({
-    session: s,
-    cls: getClass(s.classId)!,
-    available: isUpcoming(s) && !booked.has(s.id),
-  }));
-  const bookable = items.filter((i) => i.available);
-  const total = bookable.reduce((n, i) => n + i.cls.price, 0);
+  const { lines, count, total } = cartSummary(cart, bookings);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!bookable.length) return;
+    if (!count) return;
     setConfirmed(checkoutCart({ name: name.trim(), email: email.trim() }));
   }
 
@@ -65,7 +59,7 @@ export default function CartPage() {
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Review your classes and confirm your booking.</p>
       </section>
 
-      {items.length === 0 ? (
+      {lines.length === 0 ? (
         <div className="empty-state">
           <p className="font-display text-3xl">Your cart is empty</p>
           <p className="mt-1 text-sm text-muted">Add CrossFit, Pilates and more from the schedule.</p>
@@ -76,10 +70,10 @@ export default function CartPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-[1fr_18rem] md:items-start">
           <ul className="space-y-3">
-            {items.map(({ session: s, cls, available }) => (
+            {lines.map(({ session: s, cls, problem }) => (
               <li
                 key={s.id}
-                className={`card flex items-center gap-4 p-5 ${available ? "" : "opacity-60"}`}
+                className={`card flex items-center gap-4 p-5 ${problem ? "opacity-60" : ""}`}
               >
                 <span className="h-11 w-1 shrink-0 rounded-full" style={{ background: cls.color }} />
                 <div className="min-w-0 flex-1">
@@ -87,11 +81,7 @@ export default function CartPage() {
                   <p className="text-xs text-muted">
                     {formatDate(s.date)} · {formatTime(s.time)} · {cls.duration} min · {s.coach}
                   </p>
-                  {!available && (
-                    <p className="mt-1 text-xs text-danger">
-                      {booked.has(s.id) ? "Already booked" : "This class has already started"}
-                    </p>
-                  )}
+                  {problem && <p className="mt-1 text-xs text-danger">{problem}</p>}
                 </div>
                 <span className="metric text-base">{money(cls.price)}</span>
                 <button
@@ -112,7 +102,7 @@ export default function CartPage() {
           >
             <div className="flex items-baseline justify-between">
               <span className="eyebrow">
-                {bookable.length} class{bookable.length === 1 ? "" : "es"}
+                {count} class{count === 1 ? "" : "es"}
               </span>
               <span className="metric text-3xl">{money(total)}</span>
             </div>
@@ -137,7 +127,7 @@ export default function CartPage() {
                 className={`${field} mt-1.5 w-full`}
               />
             </label>
-            <button type="submit" disabled={!bookable.length} className={`${btn.primary} w-full`}>
+            <button type="submit" disabled={!count} className={`${btn.primary} w-full`}>
               Confirm booking
             </button>
             <p className="text-center text-xs text-muted">Pay at the front desk when you arrive.</p>

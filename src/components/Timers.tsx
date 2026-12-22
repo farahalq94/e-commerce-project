@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useNow } from "@/lib/clock";
 import { beep } from "@/lib/sound";
-import { fmtDuration, timerElapsed } from "@/lib/stats";
+import { fmtDuration, restRemaining, timerElapsed } from "@shared/stats";
 import {
   adjustRest,
   pauseWorkoutTimer,
@@ -14,7 +14,7 @@ import {
   stopRest,
   useAppData,
 } from "@/lib/store";
-import type { Workout, WorkoutTimer as Timer } from "@/lib/types";
+import type { Workout, WorkoutTimer as Timer } from "@shared/types";
 import { btn, field } from "./ui";
 
 const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
@@ -104,7 +104,7 @@ export function RestBar() {
 function RestCountdown({ endsAt, total }: { endsAt: number; total: number }) {
   const now = useNow();
   // `now` is 0 only during server render; treat that as "not started yet".
-  const remainingMs = now ? Math.max(0, endsAt - now) : total * 1000;
+  const remainingMs = now ? restRemaining(endsAt, total, now) : total * 1000;
   const finished = now > 0 && remainingMs === 0;
 
   useEffect(() => {
