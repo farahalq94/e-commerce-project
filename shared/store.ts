@@ -1,9 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getClass, isUpcoming } from "./classes";
 import type { Database } from "./database.types";
 import { uid } from "./id";
 import {
-  bookingRow,
   cartRow,
   EMPTY,
   ms,
@@ -16,7 +14,7 @@ import {
   workoutRow,
 } from "./serialize";
 import { todayISO } from "./stats";
-import type { AppData, Booking, ClassSession, RestState, Unit, Workout } from "./types";
+import type { AppData, ClassSession, RestState, Unit, Workout } from "./types";
 
 /**
  * The app's state, shared by the Next.js website and the Expo app.
@@ -177,6 +175,7 @@ export function createGymStore(platform: StorePlatform) {
                 id: r.id,
                 session: { id: r.session_id, classId: r.class_id, date: r.date, time: r.time, coach: r.coach },
                 price: Number(r.price),
+                paymentId: r.payment_id,
                 attendee: { name: r.attendee_name, email: r.attendee_email },
                 bookedAt: ms(r.booked_at),
               }),
@@ -205,13 +204,6 @@ export function createGymStore(platform: StorePlatform) {
         db()
           .from("workouts")
           .upsert(data.workouts.map((w) => workoutRow(w, userId)), { ignoreDuplicates: true }),
-      data.bookings.length &&
-        db()
-          .from("bookings")
-          .upsert(data.bookings.map((b) => bookingRow(b, userId)), {
-            onConflict: "user_id,session_id",
-            ignoreDuplicates: true,
-          }),
       data.cart.length &&
         db()
           .from("cart_items")
@@ -461,37 +453,6 @@ export function createGymStore(platform: StorePlatform) {
     );
   }
 
-  /** Books every upcoming class in the cart and empties it. Returns the new bookings. */
-  function checkoutCart(attendee: { name: string; email: string }): Booking[] {
-    const user = userId();
-    if (!user) return [];
-    const { cart, bookings } = state.data;
-    const booked = new Set(bookings.map((b) => b.session.id));
-    const created: Booking[] = cart
-      .filter((s) => isUpcoming(s) && !booked.has(s.id))
-      .map((session) => ({
-        id: uid(),
-        session,
-        price: getClass(session.classId)?.price ?? 0,
-        attendee,
-        bookedAt: Date.now(),
-      }));
-    setData((d) => ({ ...d, cart: [], bookings: [...d.bookings, ...created] }));
-    void save("book your classes", async () => {
-      if (created.length) {
-        const { error } = await db()
-          .from("bookings")
-          .upsert(created.map((b) => bookingRow(b, user)), {
-            onConflict: "user_id,session_id",
-            ignoreDuplicates: true,
-          });
-        if (error) return { error };
-      }
-      return db().from("cart_items").delete().eq("user_id", user);
-    });
-    return created;
-  }
-
   function cancelBooking(id: string) {
     setData((d) => ({ ...d, bookings: d.bookings.filter((b) => b.id !== id) }));
     void save("cancel the booking", () => db().from("bookings").delete().eq("id", id));
@@ -548,7 +509,6 @@ export function createGymStore(platform: StorePlatform) {
     stopRest,
     addToCart,
     removeFromCart,
-    checkoutCart,
     cancelBooking,
     exportJSON,
     importJSON,

@@ -54,6 +54,8 @@ export interface Booking {
   id: string;
   session: ClassSession;
   price: number;
+  /** The online payment that booked it, if there was one */
+  paymentId: string | null;
   attendee: { name: string; email: string };
   bookedAt: number;
 }

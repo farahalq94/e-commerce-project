@@ -4,7 +4,7 @@ import Link from "next/link";
 import { btn, Skeleton } from "@/components/ui";
 import { formatTime, getClass, money } from "@shared/classes";
 import { formatDate } from "@shared/stats";
-import { splitBookings } from "@shared/summary";
+import { cancelQuestion, splitBookings } from "@shared/summary";
 import { cancelBooking, useAppData, useHydrated } from "@/lib/store";
 import type { Booking } from "@shared/types";
 
@@ -82,7 +82,7 @@ function BookingList({
                   <button
                     type="button"
                     onClick={() => {
-                      if (confirm(`Cancel your ${cls?.name ?? "class"} booking?`))
+                      if (confirm(cancelQuestion(b)))
                         cancelBooking(b.id);
                     }}
                     className={btn.danger}

@@ -36,7 +36,6 @@ export const {
   stopRest,
   addToCart,
   removeFromCart,
-  checkoutCart,
   cancelBooking,
   exportJSON,
 } = store;

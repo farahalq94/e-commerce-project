@@ -1,4 +1,4 @@
-import { getClass, isUpcoming, type GymClass } from "./classes";
+import { getClass, isUpcoming, type GymClass, money } from "./classes";
 import { daysAgoISO, workoutSetCount, workoutVolume } from "./stats";
 import type { Booking, ClassSession, Workout } from "./types";
 
@@ -77,3 +77,8 @@ export function splitBookings(bookings: Booking[]) {
     past: bookings.filter((b) => !isUpcoming(b.session)).sort((a, b) => byStart(b, a)),
   };
 }
+
+/** What to ask before cancelling, so nobody is surprised about their money. */
+export const cancelQuestion = (b: Booking) =>
+  `Cancel your ${getClass(b.session.classId)?.name ?? "class"} booking?` +
+  (b.paymentId ? ` The gym will refund ${money(b.price)} to you.` : "");

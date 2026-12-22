@@ -41,7 +41,7 @@ export const {
   stopRest,
   addToCart,
   removeFromCart,
-  checkoutCart,
+  reload,
   cancelBooking,
   exportJSON,
   importJSON,

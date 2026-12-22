@@ -6,8 +6,9 @@ import { btn, field, Skeleton } from "@/components/ui";
 import { formatTime, money } from "@shared/classes";
 import { formatDate } from "@shared/stats";
 import { cartSummary } from "@shared/summary";
-import { checkoutCart, removeFromCart, useAppData, useAuth, useHydrated } from "@/lib/store";
-import type { Booking } from "@shared/types";
+import { removeFromCart, useAppData, useAuth, useHydrated } from "@/lib/store";
+import { createClient } from "@/lib/supabase/client";
+import { startCheckout } from "@shared/payments";
 
 export default function CartPage() {
   const hydrated = useHydrated();
@@ -15,40 +16,22 @@ export default function CartPage() {
   const [name, setName] = useState("");
   const { user } = useAuth();
   const [email, setEmail] = useState(user?.email ?? "");
-  const [confirmed, setConfirmed] = useState<Booking[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!hydrated) return <Skeleton />;
 
-  if (confirmed) {
-    const total = confirmed.reduce((n, b) => n + b.price, 0);
-    return (
-      <div className="mx-auto max-w-md py-10 text-center">
-        <div className="mx-auto grid size-16 place-items-center rounded-full bg-accent text-2xl text-accent-fg shadow-[0_12px_32px_-12px_var(--accent)]">
-          ✓
-        </div>
-        <h1 className="display mt-4">You&apos;re booked!</h1>
-        <p className="mt-2 text-sm text-muted">
-          {confirmed.length} class{confirmed.length === 1 ? "" : "es"} booked for{" "}
-          {confirmed[0]?.attendee.name}. Total {money(total)}, paid at the front desk.
-        </p>
-        <div className="mt-6 flex justify-center gap-2">
-          <Link href="/bookings" className={btn.primary}>
-            View my bookings
-          </Link>
-          <Link href="/classes" className={btn.secondary}>
-            Book more
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const { lines, count, total } = cartSummary(cart, bookings);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (!count) return;
-    setConfirmed(checkoutCart({ name: name.trim(), email: email.trim() }));
+    setBusy(true);
+    setError(null);
+    const res = await startCheckout(createClient(), { name: name.trim(), email: email.trim(), total, from: "web" });
+    if (res.ok) return window.location.assign(res.url); // stay busy until Tap's page opens
+    setError(res.reason);
+    setBusy(false);
   }
 
   return (
@@ -56,7 +39,7 @@ export default function CartPage() {
       <section>
         <p className="eyebrow mb-3 text-accent">Checkout</p>
         <h1 className="display">Cart</h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Review your classes and confirm your booking.</p>
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">Review your classes and pay to book your spot.</p>
       </section>
 
       {lines.length === 0 ? (
@@ -127,10 +110,15 @@ export default function CartPage() {
                 className={`${field} mt-1.5 w-full`}
               />
             </label>
-            <button type="submit" disabled={!count} className={`${btn.primary} w-full`}>
-              Confirm booking
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={!count || busy} className={`${btn.primary} w-full`}>
+              {busy ? "Opening payment…" : `Pay ${money(total)}`}
             </button>
-            <p className="text-center text-xs text-muted">Pay at the front desk when you arrive.</p>
+            <p className="text-center text-xs text-muted">You&apos;ll pay on Tap&apos;s secure page. Your spot is booked once the payment goes through.</p>
           </form>
         </div>
       )}

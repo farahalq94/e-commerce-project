@@ -25,6 +25,7 @@ export type Database = {
           coach: string
           date: string
           id: string
+          payment_id: string | null
           price: number
           session_id: string
           time: string
@@ -39,6 +40,7 @@ export type Database = {
           coach?: string
           date: string
           id?: string
+          payment_id?: string | null
           price?: number
           session_id: string
           time: string
@@ -52,6 +54,7 @@ export type Database = {
           coach?: string
           date?: string
           id?: string
+          payment_id?: string | null
           price?: number
           session_id?: string
           time?: string
@@ -90,6 +93,57 @@ export type Database = {
         }
         Relationships: []
       }
+      refunds: {
+        Row: {
+          amount: number
+          class_id: string
+          created_at: string
+          currency: string
+          date: string
+          id: string
+          payment_id: string
+          reason: string
+          refunded_at: string | null
+          session_id: string
+          time: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          class_id: string
+          created_at?: string
+          currency: string
+          date: string
+          id?: string
+          payment_id: string
+          reason: string
+          refunded_at?: string | null
+          session_id: string
+          time: string
+        }
+        Update: {
+          amount?: number
+          class_id?: string
+          created_at?: string
+          currency?: string
+          date?: string
+          id?: string
+          payment_id?: string
+          reason?: string
+          refunded_at?: string | null
+          session_id?: string
+          time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refunds_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_settings: {
         Row: {
           rest_seconds: number
@@ -109,6 +163,55 @@ export type Database = {
           unit?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          attendee_email: string
+          attendee_name: string
+          created_at: string
+          currency: string
+          id: string
+          live_mode: boolean | null
+          paid_at: string | null
+          sessions: Json
+          status: string
+          tap_charge_id: string | null
+          tap_status: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          attendee_email: string
+          attendee_name: string
+          created_at?: string
+          currency: string
+          id?: string
+          live_mode?: boolean | null
+          paid_at?: string | null
+          sessions: Json
+          status?: string
+          tap_charge_id?: string | null
+          tap_status?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          amount?: number
+          attendee_email?: string
+          attendee_name?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          live_mode?: boolean | null
+          paid_at?: string | null
+          sessions?: Json
+          status?: string
+          tap_charge_id?: string | null
+          tap_status?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }

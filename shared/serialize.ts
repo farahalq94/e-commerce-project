@@ -74,6 +74,7 @@ export function normalizeBooking(b: Obj): Booking | null {
     id: id(b.id),
     session,
     price: num(b.price) ?? 0,
+    paymentId: UUID.test(str(b.paymentId)) ? str(b.paymentId) : null,
     attendee: { name: str(attendee.name), email: str(attendee.email) },
     bookedAt: num(b.bookedAt) ?? 0,
   };
@@ -116,21 +117,5 @@ export function cartRow(s: ClassSession, userId: string): TablesInsert<"cart_ite
     date: s.date,
     time: s.time,
     coach: s.coach,
-  };
-}
-
-export function bookingRow(b: Booking, userId: string): TablesInsert<"bookings"> {
-  return {
-    id: b.id,
-    user_id: userId,
-    session_id: b.session.id,
-    class_id: b.session.classId,
-    date: b.session.date,
-    time: b.session.time,
-    coach: b.session.coach,
-    price: b.price,
-    attendee_name: b.attendee.name,
-    attendee_email: b.attendee.email,
-    booked_at: new Date(b.bookedAt || Date.now()).toISOString(),
   };
 }

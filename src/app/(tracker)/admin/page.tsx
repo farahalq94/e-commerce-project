@@ -2,12 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RoleBadge } from "@/components/RoleBadge";
-import { field, Skeleton } from "@/components/ui";
+import { btn, field, Skeleton } from "@/components/ui";
 import { formatTime, getClass, money } from "@shared/classes";
 import { formatDate, todayISO } from "@shared/stats";
 import { useAuth, useHydrated, useRole, type Role } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-import { changeRole, loadAdminData, ROLE_LABEL, type AdminBooking, type Profile } from "@shared/admin";
+import {
+  changeRole,
+  loadAdminData,
+  markRefunded,
+  REFUND_REASON,
+  ROLE_LABEL,
+  type AdminBooking,
+  type Profile,
+  type Refund,
+} from "@shared/admin";
 
 export default function AdminPage() {
   const hydrated = useHydrated();
@@ -35,6 +44,7 @@ function AdminTools() {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  const [refunds, setRefunds] = useState<Refund[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -46,6 +56,7 @@ function AdminTools() {
       if (!data) return setLoadError(true);
       setProfiles(data.profiles);
       setBookings(data.bookings);
+      setRefunds(data.refunds);
     });
     return () => {
       live = false;
@@ -146,6 +157,8 @@ function AdminTools() {
         </ul>
       </section>
 
+      <RefundsDue refunds={refunds} onSent={(id) => setRefunds((rs) => rs.filter((r) => r.id !== id))} />
+
       <section className="mt-10">
         <h2 className="text-xl font-semibold tracking-tight">Upcoming class bookings</h2>
         <p className="mt-1 text-sm text-muted">
@@ -184,5 +197,54 @@ function AdminTools() {
         )}
       </section>
     </>
+  );
+}
+
+function RefundsDue({ refunds, onSent }: { refunds: Refund[]; onSent: (id: string) => void }) {
+  const [failed, setFailed] = useState(false);
+
+  async function sent(r: Refund) {
+    if (!confirm(`Have you already refunded ${money(Number(r.amount))} in the Tap dashboard?`)) return;
+    const ok = await markRefunded(createClient(), r.id);
+    setFailed(!ok);
+    if (ok) onSent(r.id);
+  }
+
+  return (
+    <section className="mt-10">
+      <h2 className="text-xl font-semibold tracking-tight">Refunds due</h2>
+      <p className="mt-1 text-sm text-muted">
+        Send each one from the Tap dashboard, using its charge number, then mark it here.
+      </p>
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          Sorry, that couldn&apos;t be saved. Please try again.
+        </p>
+      )}
+      {refunds.length === 0 ? (
+        <p className="empty-state mt-4 !py-8 text-sm text-muted">No refunds to send.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line card">
+          {refunds.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  {money(Number(r.amount))} · {r.payments?.attendee_name}
+                  {r.payments?.live_mode === false && <span className="ml-2 text-xs text-muted">test payment</span>}
+                </p>
+                <p className="text-xs text-muted">
+                  {getClass(r.class_id)?.name ?? r.class_id}, {formatDate(r.date)} · {REFUND_REASON[r.reason]} ·{" "}
+                  {r.payments?.attendee_email}
+                </p>
+                <p className="mt-0.5 break-all text-xs text-muted">{r.payments?.tap_charge_id}</p>
+              </div>
+              <button type="button" onClick={() => void sent(r)} className={btn.secondary}>
+                Mark as refunded
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

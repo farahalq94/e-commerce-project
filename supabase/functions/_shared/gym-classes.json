@@ -1,5 +1,6 @@
 {
-  "currency": "USD",
+  "currency": "KWD",
+  "timeZone": "Asia/Kuwait",
   "classes": [
     {
       "id": "crossfit",

@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { formatTime, money } from '@shared/classes';
+import { startCheckout } from '@shared/payments';
 import { formatDate } from '@shared/stats';
 import { cartSummary } from '@shared/summary';
-import type { Booking } from '@shared/types';
 
+import { PaymentProgress } from '@/components/PaymentProgress';
 import { SessionCard } from '@/components/SessionCard';
 import {
   Button,
@@ -14,14 +16,14 @@ import {
   EmptyState,
   IconButton,
   Notice,
-  PageHeader,
   Screen,
   Skeleton,
   Split,
   Text,
   TextField,
 } from '@/components/ui';
-import { checkoutCart, removeFromCart, useAppData, useAuth, useReady } from '@/lib/store';
+import { removeFromCart, useAppData, useAuth, useReady } from '@/lib/store';
+import { supabase } from '@/lib/supabase';
 import { space } from '@/theme';
 
 const plural = (n: number) => `${n} class${n === 1 ? '' : 'es'}`;
@@ -33,30 +35,24 @@ export default function CartScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState(user?.email ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState<Booking[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
 
-  if (confirmed) {
-    const total = confirmed.reduce((n, b) => n + b.price, 0);
-    return (
-      <Screen underHeader>
-        <PageHeader
-          eyebrow="Confirmed"
-          title="You’re booked!"
-          description={`${plural(confirmed.length)} booked for ${confirmed[0]?.attendee.name}. Total ${money(total)}, paid at the front desk.`}>
-          <Button label="View my bookings" onPress={() => router.replace('/bookings')} />
-          <Button variant="secondary" label="Book more" onPress={() => router.dismissTo('/classes')} />
-        </PageHeader>
-      </Screen>
-    );
-  }
+  if (paymentId) return <PaymentProgress paymentId={paymentId} onRetry={() => setPaymentId(null)} />;
 
   const { lines, count, total } = cartSummary(cart, bookings);
 
-  function submit() {
+  async function submit() {
     if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) {
       return setError('Enter your full name and a valid email.');
     }
-    setConfirmed(checkoutCart({ name: name.trim(), email: email.trim() }));
+    setBusy(true);
+    setError(null);
+    const res = await startCheckout(supabase, { name: name.trim(), email: email.trim(), total, from: 'app' });
+    setBusy(false);
+    if (!res.ok) return setError(res.reason);
+    setPaymentId(res.paymentId);
+    void WebBrowser.openBrowserAsync(res.url);
   }
 
   if (!ready || lines.length === 0) {
@@ -105,8 +101,8 @@ export default function CartScreen() {
               autoComplete="email"
             />
             {error && <Notice tone="danger">{error}</Notice>}
-            <Button label="Confirm booking" disabled={!count} onPress={submit} />
-            <Text variant="caption">Pay at the front desk when you arrive.</Text>
+            <Button label={`Pay ${money(total)}`} busy={busy} disabled={!count} onPress={() => void submit()} />
+            <Text variant="caption">You’ll pay on Tap’s secure page. Your spot is booked once the payment goes through.</Text>
           </Card>
         }
       />

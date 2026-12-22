@@ -200,3 +200,38 @@ Admins can only *see* other members' bookings. They can't change or cancel them,
 These rules are enforced by the database, not just the website. The helper `private.is_admin()` sits in a private schema, so it isn't part of the public API.
 
 SQL: [`supabase/migrations/20261217140000_add_roles_member_admin.sql`](supabase/migrations/20261217140000_add_roles_member_admin.sql).
+
+## Online payment with Tap
+
+Members pay for classes on [Tap](https://www.tap.company)'s own payment page, so card details never reach this project. **A class is booked only after Tap confirms the payment to the server.**
+
+1. The app calls `tap-checkout`. It reads the cart from the database, takes prices from `gym-classes.json`, checks there is room, saves a `payments` row and asks Tap for a payment page.
+2. The member pays on that page.
+3. Tap calls the webhook, `tap-webhook`. It checks Tap's signature, asks Tap for the charge again, and books the classes.
+4. The app waits for the result. If the webhook is late, it asks `tap-checkout` to check with Tap directly.
+
+Spots are held for 20 minutes while someone pays; Tap's page closes after 15.
+
+| Table | One row is | Who can see it |
+|---|---|---|
+| `payments` | One checkout: amount, classes, status (`pending`, `paid`, `failed`), Tap's charge number | The member and admins. Only the server can write. |
+| `refunds` | Money owed back, because a member cancelled before the class started or paid twice | Admins, on the Admin page |
+
+**Refunds are sent by hand:** refund the charge in the Tap dashboard, then press **Mark as refunded** on the Admin page. The button only records it; it doesn't move money.
+
+**Settings (Supabase → Edge Functions → Secrets):**
+
+- `TAP_SECRET_KEY`: from the Tap dashboard. A key starting `sk_test_` never takes real money, but still books classes, so use it only for testing.
+- `SITE_URL` (optional): the website's address, if it changes.
+
+**Webhook address:** `https://gydgjfghefwavjdeedmr.supabase.co/functions/v1/tap-webhook`. It is sent to Tap with every payment, so there is nothing to set up in Tap.
+
+**Going live, in this order:**
+
+1. Apply `20261222100000_add_tap_payments.sql`.
+2. Add the `TAP_SECRET_KEY` secret.
+3. Deploy `tap-checkout`, `tap-webhook` and `available-classes`, all with JWT checks off. They check sign-in or signatures themselves.
+4. Deploy the website.
+5. Apply `20261222110000_bookings_only_after_payment.sql`, which stops anyone booking without paying.
+
+**Currency and time:** prices are in Kuwaiti dinar (`currency` in `gym-classes.json`), and class times are read in `Asia/Kuwait` (`timeZone` in the same file).

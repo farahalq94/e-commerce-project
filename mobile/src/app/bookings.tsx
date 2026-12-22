@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 
-import { formatTime, getClass, money } from '@shared/classes';
+import { formatTime, money } from '@shared/classes';
 import { formatDate } from '@shared/stats';
-import { splitBookings } from '@shared/summary';
+import { cancelQuestion, splitBookings } from '@shared/summary';
 import type { Booking } from '@shared/types';
 
 import { SessionCard } from '@/components/SessionCard';
@@ -12,7 +12,7 @@ import { cancelBooking, useAppData, useReady } from '@/lib/store';
 
 async function cancel(b: Booking) {
   const ok = await confirm({
-    title: `Cancel your ${getClass(b.session.classId)?.name ?? 'class'} booking?`,
+    title: cancelQuestion(b),
     confirmLabel: 'Cancel booking',
     destructive: true,
   });
